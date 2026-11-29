@@ -60,7 +60,8 @@ class WebServingTest {
     @EnableWebMvc
     @EnableTransactionManagement
     @EnableJpaRepositories(basePackageClasses = UserRepository.class)
-    @ComponentScan(basePackages = {"com.gakbisa.backend.controller", "com.gakbisa.backend.service", "com.gakbisa.backend.security"},
+    @ComponentScan(basePackages = {"com.gakbisa.backend.controller", "com.gakbisa.backend.service",
+        "com.gakbisa.backend.security", "com.gakbisa.backend.view"},
         excludeFilters = {@ComponentScan.Filter(type = FilterType.REGEX, pattern = ".*Test.*"),
             @ComponentScan.Filter(type = FilterType.ASSIGNABLE_TYPE, classes = SupabaseStorageService.class)})
     @Import({StorageConfig.class, JaasConfig.class, SupabaseConfig.class, GlobalExceptionHandler.class, WebExceptionHandler.class})
@@ -155,7 +156,7 @@ class WebServingTest {
     }
 
     @Test void rootAndLoginShowServerRenderedWeb() throws Exception {
-        mvc.perform(get("/")).andExpect(redirectedUrl("/login"));
+        mvc.perform(get("/")).andExpect(status().isOk()).andExpect(view().name("home"));
         mvc.perform(get("/index.html")).andExpect(redirectedUrl("/"));
         mvc.perform(get("/login")).andExpect(status().isOk()).andExpect(view().name("auth/login"))
             .andExpect(content().string(matchesPattern("(?s).*<input[^>]*type=\"email\"[^>]*name=\"email\".*")))

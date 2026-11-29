@@ -375,6 +375,94 @@
   white-space: nowrap;
 }
 
+/* ---- Status memuat, pratinjau lampiran, hapus pesan ---- */
+
+.chat-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px 2px;
+  width: 100%;
+}
+
+.chat-skeleton__row {
+  display: block;
+  height: 14px;
+  border-radius: 2px;
+  background: var(--line-soft);
+}
+
+.chat-skeleton__row--short {
+  width: 45%;
+}
+
+@keyframes chat-skeleton-pulse {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .chat-skeleton__row {
+    animation: chat-skeleton-pulse 1.4s ease-in-out infinite;
+  }
+
+  .chat-skeleton__row:nth-child(2) { animation-delay: 0.18s; }
+  .chat-skeleton__row:nth-child(3) { animation-delay: 0.36s; }
+}
+
+.chat-attach-preview {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+  padding: 8px 10px;
+  border: 1px dashed var(--line);
+  border-radius: 2px;
+  background: var(--mint-soft);
+}
+
+.chat-attach-preview[hidden] {
+  display: none;
+}
+
+.chat-attach-preview img {
+  width: 44px;
+  height: 44px;
+  object-fit: cover;
+  border-radius: 2px;
+}
+
+.chat-attach-preview__name {
+  font-weight: 600;
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 28ch;
+}
+
+.chat-msg__meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.chat-msg__delete {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-3);
+  font: inherit;
+  font-size: 10.5px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.chat-msg__delete:hover,
+.chat-msg__delete:focus-visible {
+  color: var(--red);
+}
+
 /* ---- Responsif ---- */
 
 @media (max-width: 900px) {
@@ -419,5 +507,13 @@
 
   .chat-dialog__form {
     padding: 16px;
+  }
+
+  .chat-attach-preview {
+    flex-wrap: wrap;
+  }
+
+  .chat-attach-preview__name {
+    max-width: 18ch;
   }
 }

@@ -11,9 +11,9 @@
               sep=${#strings.contains(prefix, '?')} ? '&amp;' : '?',
               start=${T(java.lang.Math).max(0, current - 2)},
               end=${T(java.lang.Math).min(total - 1, current + 2)}">
-    <span class="pager__info"
-          th:text="'Menampilkan ' + (current * page.size + 1) + '–' + (current * page.size + page.numberOfElements)
-                   + ' dari ' + page.totalElements">Menampilkan 1–10 dari 23</span>
+    <span class="pager__info">Menampilkan
+        <span th:text="${current * page.size + 1}">1</span>–<span th:text="${current * page.size + page.numberOfElements}">10</span>
+        dari <span th:text="${page.totalElements}">23</span></span>
     <nav class="pager__links" aria-label="Navigasi halaman">
         <a th:if="${current > 0}" class="pager__link" rel="prev" aria-label="Halaman sebelumnya"
            th:href="@{${prefix + sep + 'page=' + (current - 1)}}">‹</a>

@@ -49,6 +49,12 @@ gakbisa:
     bucket: ${STORAGE_BUCKET:portofolio-files}
     max-file-size-bytes: ${MAX_FILE_SIZE_BYTES:52428800}
     allowed-mime-types: ${ALLOWED_MIME_TYPES:image/jpeg,image/png,image/webp,video/mp4,video/webm,application/pdf}
+  # Email transaksional (reset sandi & verifikasi). SMTP diatur langsung lewat env
+  # SPRING_MAIL_HOST/PORT/USERNAME/PASSWORD; bila kosong, email ditulis ke folder outbox.
+  mail:
+    from: ${MAIL_FROM:GAKBISA <no-reply@gakbisa.test>}
+    base-url: ${APP_BASE_URL:http://localhost:8080}
+    outbox-dir: ${MAIL_OUTBOX_DIR:target/dev-mail}
   # Admin root pemilik produk (opsional). Dibuat saat seed bila akunnya belum ada.
   root-admin:
     email: ${ROOT_ADMIN_EMAIL:}

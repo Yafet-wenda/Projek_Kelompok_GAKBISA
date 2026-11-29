@@ -33,7 +33,11 @@
                 </div>
                 <div th:if="${param.registered}" class="notice notice--success" role="status">
                     <th:block th:replace="~{fragments/icons :: icon('check')}"></th:block>
-                    <span>Akun sudah dibuat. Masuk, lalu tambahkan keahlian agar bisa dicarikan partner.</span>
+                    <span>Akun sudah dibuat. Kami mengirim tautan verifikasi ke emailmu; silakan masuk lalu lengkapi keahlian.</span>
+                </div>
+                <div th:if="${error}" class="notice notice--danger" role="alert">
+                    <th:block th:replace="~{fragments/icons :: icon('alert')}"></th:block>
+                    <span th:text="${error}"></span>
                 </div>
                 <div th:if="${success}" class="notice notice--success" role="status">
                     <th:block th:replace="~{fragments/icons :: icon('check')}"></th:block>
@@ -54,6 +58,7 @@
                             <button class="pwd-toggle" type="button" aria-pressed="false"
                                     aria-controls="password">Lihat</button>
                         </div>
+                        <p class="form-note"><a th:href="@{/lupa-sandi}">Lupa kata sandi?</a></p>
                     </div>
                     <button class="btn btn--dark btn--block" type="submit">Masuk</button>
                 </form>

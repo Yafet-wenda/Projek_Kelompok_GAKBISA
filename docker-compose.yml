@@ -1,0 +1,24 @@
+# Jalankan dari root repo: docker compose up -d --build
+# Salin backend/.env.example menjadi backend/.env.docker lalu isi nilainya
+# (berkas .env.docker tidak di-commit; jangan menaruh rahasia di file ini).
+services:
+  app:
+    build:
+      context: ./backend
+    image: gakbisa-backend:latest
+    restart: unless-stopped
+    env_file:
+      - ./backend/.env.docker
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      MAIL_OUTBOX_DIR: /app/mail-outbox
+    ports:
+      - "8080:8080"
+    volumes:
+      - gakbisa-uploads:/app/uploads
+      - gakbisa-mail:/app/mail-outbox
+    stop_grace_period: 30s
+
+volumes:
+  gakbisa-uploads:
+  gakbisa-mail:

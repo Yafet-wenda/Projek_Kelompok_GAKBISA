@@ -1,0 +1,17 @@
+import { chromium } from "playwright-core";
+const browser = await chromium.launch({ executablePath: "C:/Program Files/Google/Chrome/Application/chrome.exe", headless: true });
+const page = await browser.newPage();
+page.on("console", (m) => console.log("console:", m.type(), m.text()));
+page.on("pageerror", (e) => console.log("pageerror:", e.message));
+page.on("requestfailed", (r) => console.log("reqfail:", r.url(), r.failure()?.errorText));
+await page.goto("http://localhost:5173/#/login");
+await page.waitForSelector("#email");
+await page.fill("#email", "yafet@gakbisa.test");
+await page.fill("#password", "yafet123");
+await page.click(".gk-auth__submit");
+await page.waitForTimeout(4000);
+console.log("hash:", await page.evaluate(() => location.hash));
+console.log("msg:", await page.textContent("#msg").catch(() => "no #msg"));
+console.log("body:", (await page.textContent("body")).slice(0, 300));
+await page.screenshot({ path: "debug-login.png" });
+await browser.close();

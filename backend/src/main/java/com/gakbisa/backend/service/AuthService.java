@@ -36,6 +36,7 @@ public class AuthService {
         u.setPasswordHash(encoder.encode(req.password()));
         u.setRole(UserRole.STUDENT);
         u.setStatus(AccountStatus.ACTIVE);
+        u.setEmailVerified(false);
         u.setCampus(req.campus() == null ? null : req.campus().trim());
         try {
             return UserDto.from(users.save(u));

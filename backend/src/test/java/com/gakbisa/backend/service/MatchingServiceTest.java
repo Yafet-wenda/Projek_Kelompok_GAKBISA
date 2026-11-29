@@ -81,7 +81,7 @@ class MatchingServiceTest {
         assertEquals(93, t.score(), "alasan: " + t.reasons());
         assertEquals(63, o.score(), "alasan: " + o.reasons());
         assertTrue(t.score() > o.score());
-        assertTrue(t.reasons().stream().anyMatch(r -> r.contains("dua arah")));
+        assertTrue(t.reasons().stream().anyMatch(r -> r.toLowerCase().contains("dua arah")));
         assertTrue(t.reasons().stream().anyMatch(r -> r.contains("UI/UX")));
     }
 

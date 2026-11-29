@@ -70,7 +70,8 @@ class ChatNonceIntegrationTest {
         ChatService chatService(UserRepository users, UserKeyRepository userKeys, ChatRoomRepository rooms,
                                 ChatMemberRepository members, ChatRoomKeyRepository roomKeys,
                                 ChatMessageRepository messages, ChatMessageNonceRepository nonces) {
-            return new ChatService(users, userKeys, rooms, members, roomKeys, messages, nonces);
+            return new ChatService(users, userKeys, rooms, members, roomKeys, messages, nonces,
+                org.mockito.Mockito.mock(ChatEventBroker.class));
         }
     }
 

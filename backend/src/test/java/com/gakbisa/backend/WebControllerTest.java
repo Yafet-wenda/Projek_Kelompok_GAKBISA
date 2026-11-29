@@ -114,7 +114,8 @@ class WebControllerTest {
             mock(PortfolioRepository.class), sessions, mock(LearningSessionRepository.class),
             notifications, mock(NotificationRepository.class), reviews, admin, validation.getValidator(),
             mock(com.gakbisa.backend.service.ProfileMediaService.class),
-            mock(com.gakbisa.backend.security.JwtService.class));
+            mock(com.gakbisa.backend.security.JwtService.class),
+            mock(com.gakbisa.backend.service.AccountSecurityService.class));
         viewer = user("Viewer");
         signIn(viewer);
     }
@@ -167,7 +168,7 @@ class WebControllerTest {
         viewer.setRole(UserRole.ADMIN);
         assertThat(controller.dashboard(new ExtendedModelMap())).isEqualTo("redirect:/admin/dashboard");
         SecurityContextHolder.clearContext();
-        assertThat(controller.home()).isEqualTo("redirect:/login");
+        assertThat(controller.home()).isEqualTo("home");
         assertThat(controller.login()).isEqualTo("auth/login");
     }
 
@@ -295,8 +296,12 @@ class WebControllerTest {
         var model = new ExtendedModelMap();
         assertThat(controller.sessionDetail(s.getId(), model)).isEqualTo("session/detail");
         assertThat(model).containsEntry("partnerName", "Partner").containsEntry("hasReviewed", true)
-            .containsEntry("canStart", true).containsEntry("canComplete", true)
+            .containsEntry("canStart", true).containsEntry("canComplete", false)
             .containsEntry("canCancel", true).containsEntry("canReschedule", true);
+        // Sesi baru boleh ditandai selesai setelah jadwalnya tiba.
+        s.setScheduledAt(Instant.now().minusSeconds(60));
+        controller.sessionDetail(s.getId(), model);
+        assertThat(model).containsEntry("canComplete", true);
         s.getBarterRequest().setStatus(BarterStatus.CANCELLED);
         controller.sessionDetail(s.getId(), model);
         assertThat(model).containsEntry("canStart", false).containsEntry("canComplete", false)

@@ -41,6 +41,7 @@ import com.gakbisa.backend.repository.UserRepository;
 import com.gakbisa.backend.security.GakbisaUserDetails;
 import com.gakbisa.backend.security.JwtService;
 import com.gakbisa.backend.service.AdminService;
+import com.gakbisa.backend.service.AccountSecurityService;
 import com.gakbisa.backend.service.AuthService;
 import com.gakbisa.backend.service.BarterService;
 import com.gakbisa.backend.service.MatchingService;
@@ -106,6 +107,7 @@ public class WebController {
     private final Validator validator;
     private final ProfileMediaService profileMedia;
     private final JwtService jwtService;
+    private final AccountSecurityService accountSecurity;
 
     public WebController(AuthService auth, UserService userService, UserRepository userRepository,
                          SkillCategoryRepository categoryRepository, SkillRepository skillRepository,
@@ -115,7 +117,7 @@ public class WebController {
                          LearningSessionRepository sessionRepository, NotificationService notificationService,
                          NotificationRepository notificationRepository, ReviewService reviewService,
                          AdminService adminService, Validator validator, ProfileMediaService profileMedia,
-                         JwtService jwtService) {
+                         JwtService jwtService, AccountSecurityService accountSecurity) {
         this.auth = auth;
         this.userService = userService;
         this.userRepository = userRepository;
@@ -135,6 +137,7 @@ public class WebController {
         this.validator = validator;
         this.profileMedia = profileMedia;
         this.jwtService = jwtService;
+        this.accountSecurity = accountSecurity;
     }
 
     private UUID currentUserId() {
@@ -184,6 +187,7 @@ public class WebController {
         if (errors.hasErrors()) return "auth/register";
         try {
             auth.register(req);
+            userRepository.findByEmail(req.normalizedEmail()).ifPresent(accountSecurity::sendVerification);
             return "redirect:/login?registered";
         } catch (ValidationException | ForbiddenException | NotFoundException | UnauthorizedException
                  | jakarta.validation.ValidationException e) {

@@ -1,4 +1,4 @@
-import { api, setToken } from "./api.js";
+import { api, currentToken, setToken } from "./api.js";
 import {
   createIdentity,
   decryptAttachment,
@@ -252,10 +252,14 @@ async function boot() {
   let pollTimer = null;
   let polling = false;
   let sending = false;
+  let refreshTimer = null;
+  let streamAbort = null;
   const attachmentUrls = [];
   const cleanup = () => {
     disposed = true;
     clearInterval(pollTimer);
+    clearTimeout(refreshTimer);
+    streamAbort?.abort();
     attachmentUrls.forEach((url) => URL.revokeObjectURL(url));
     attachmentUrls.length = 0;
     window.removeEventListener("pagehide", cleanup);
@@ -295,10 +299,22 @@ async function boot() {
       <div class="chat-layout">
         <aside class="panel chat-rooms-panel">
           <h3 class="chat-rooms-title">Percakapan</h3>
-          <div id="chat-rooms" class="chat-rooms"><p class="muted mini">Memuat...</p></div>
+          <div id="chat-rooms" class="chat-rooms">
+            <div class="chat-skeleton" aria-hidden="true">
+              <span class="chat-skeleton__row"></span>
+              <span class="chat-skeleton__row"></span>
+              <span class="chat-skeleton__row"></span>
+            </div>
+            <p class="visually-hidden" role="status">Memuat percakapan…</p>
+          </div>
         </aside>
         <section id="chat-thread" class="panel chat-thread">
-          <p class="muted">Pilih percakapan atau mulai chat dari halaman Cari partner.</p>
+          <div class="chat-skeleton" aria-hidden="true">
+            <span class="chat-skeleton__row chat-skeleton__row--short"></span>
+            <span class="chat-skeleton__row"></span>
+            <span class="chat-skeleton__row"></span>
+          </div>
+          <p class="visually-hidden" role="status">Memuat ruang obrolan…</p>
         </section>
       </div>
       <dialog id="chat-group-dialog" class="chat-dialog"></dialog>`;
@@ -308,46 +324,12 @@ async function boot() {
     const notice = view.querySelector("#chat-notice");
     let rooms = [];
     let selectedId = null;
+    let currentRoom = null;
+    let roomsLoadedAt = 0;
+    let loadingRoom = false;
 
-    async function reloadRooms() {
-      const summaries = await api("/api/chat/rooms");
-      rooms = await roomDetails(summaries);
-      roomList.innerHTML = rooms.length ? rooms.map((item) => `
-        <button type="button" class="chat-room${item.summary.id === selectedId ? " is-active" : ""}"
-                data-room="${esc(item.summary.id)}">
-          <span class="chat-room__name">${esc(roomTitle(item, userId))}</span>
-          <span class="chat-room__meta">${item.summary.unreadCount ? `${item.summary.unreadCount} belum dibaca` : "Terenkripsi"}</span>
-        </button>`).join("") : '<p class="muted mini">Belum ada percakapan. Mulai dari Cari partner.</p>';
-    }
-
-    async function openRoom(roomId, { markRead = true } = {}) {
-      selectedId = roomId;
-      const previousDraft = thread.querySelector("#chat-send-form textarea")?.value || "";
-      const previousBox = thread.querySelector("#chat-messages");
-      const previousTop = previousBox?.scrollTop ?? 0;
-      const distanceFromBottom = previousBox
-        ? previousBox.scrollHeight - previousBox.scrollTop - previousBox.clientHeight
-        : 0;
-      const room = await api(`/api/chat/rooms/${roomId}`);
-      const keys = new Map();
-      for (const envelope of room.myKeys) {
-        try {
-          keys.set(envelope.keyVersion, await unwrapRoomKey(identity.privateKey, envelope));
-        } catch {
-          // Kunci dari perangkat lain atau identitas lama tidak bisa membuka versi ini.
-        }
-      }
-      const messages = await api(`/api/chat/rooms/${roomId}/messages`, { query: { limit: 50 } });
-      attachmentUrls.forEach((url) => URL.revokeObjectURL(url));
-      attachmentUrls.length = 0;
-      const members = new Map(room.members.map((member) => [member.userId, member.fullName]));
-      const fingerprints = await Promise.all(room.members.map(async (member) => ({
-        name: member.fullName,
-        fingerprint: member.activeKey?.publicKey
-          ? await fingerprintPublicKey(member.activeKey.publicKey)
-          : "belum tersedia",
-      })));
-      const rendered = await Promise.all([...messages].reverse().map(async (message) => {
+    async function renderMessages(messages, keys, members) {
+      return Promise.all([...messages].reverse().map(async (message) => {
         let text = "Kunci untuk membuka pesan ini tidak tersedia di perangkat ini.";
         let content = "";
         if (message.deletedAt) text = "Pesan dihapus.";
@@ -373,14 +355,109 @@ async function boot() {
             text = "Lampiran atau pesan tidak dapat diverifikasi atau dibuka.";
           }
         }
-        return `<article class="chat-msg${message.senderId === userId ? " chat-msg--own" : ""}">
+        const own = message.senderId === userId;
+        return `<article class="chat-msg${own ? " chat-msg--own" : ""}" data-message-id="${esc(message.id)}">
           <div class="chat-msg__head">
-            <span>${esc(members.get(message.senderId) || "Anggota")}${message.senderId === userId ? " (kamu)" : ""}</span>
-            <span>${fmtDate(message.createdAt)}${message.editedAt ? " · diedit" : ""}</span>
+            <span>${esc(members.get(message.senderId) || "Anggota")}${own ? " (kamu)" : ""}</span>
+            <span class="chat-msg__meta">
+              ${fmtDate(message.createdAt)}${message.editedAt ? " · diedit" : ""}
+              ${own && !message.deletedAt
+                ? `<button type="button" class="chat-msg__delete" data-chat-delete="${esc(message.id)}"
+                           aria-label="Hapus pesan ini">Hapus</button>`
+                : ""}
+            </span>
           </div>
           <div class="chat-msg__body">${content || esc(text)}</div>
         </article>`;
       }));
+    }
+
+    async function reloadRooms() {
+      const summaries = await api("/api/chat/rooms");
+      rooms = await roomDetails(summaries);
+      roomsLoadedAt = Date.now();
+      renderRoomList();
+    }
+
+    function renderRoomList() {
+      roomList.innerHTML = rooms.length ? rooms.map((item) => `
+        <button type="button" class="chat-room${item.summary.id === selectedId ? " is-active" : ""}"
+                data-room="${esc(item.summary.id)}"${item.summary.id === selectedId ? ' aria-current="true"' : ""}>
+          <span class="chat-room__name">${esc(roomTitle(item, userId))}</span>
+          <span class="chat-room__meta">${item.summary.unreadCount ? `${item.summary.unreadCount} belum dibaca` : "Terenkripsi"}</span>
+        </button>`).join("") : '<p class="muted mini">Belum ada percakapan. Mulai dari Cari partner.</p>';
+      if (!rooms.length && !selectedId) {
+        thread.innerHTML = '<p class="muted">Belum ada percakapan. Mulai chat dari halaman Cari partner atau buat grup.</p>';
+      }
+    }
+
+    let previewUrl = null;
+    function clearAttachmentPreview() {
+      const box = thread.querySelector("#chat-attach-preview");
+      if (box) {
+        box.hidden = true;
+        box.innerHTML = "";
+      }
+      if (previewUrl) {
+        URL.revokeObjectURL(previewUrl);
+        previewUrl = null;
+      }
+    }
+
+    function fmtBytes(bytes) {
+      if (bytes < 1024) return bytes + " B";
+      if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
+      return (bytes / (1024 * 1024)).toFixed(1) + " MB";
+    }
+
+    function showAttachmentPreview(file) {
+      const box = thread.querySelector("#chat-attach-preview");
+      if (!box) return;
+      clearAttachmentPreview();
+      if (!file) return;
+      const isImage = file.type.startsWith("image/");
+      if (isImage) previewUrl = URL.createObjectURL(file);
+      box.hidden = false;
+      box.innerHTML = `${isImage ? `<img src="${previewUrl}" alt="Pratinjau ${esc(file.name)}">` : ""}
+        <span class="chat-attach-preview__name">${esc(file.name)}</span>
+        <span class="muted mini">${fmtBytes(file.size)}</span>
+        <button type="button" class="btn btn--line btn--sm" data-clear-attachment>Batal</button>`;
+    }
+
+    async function openRoom(roomId, { markRead = true } = {}) {
+      selectedId = roomId;
+      loadingRoom = true;
+      renderRoomList();
+      try {
+      const previousDraft = thread.querySelector("#chat-send-form textarea")?.value || "";
+      const previousBox = thread.querySelector("#chat-messages");
+      const previousTop = previousBox?.scrollTop ?? 0;
+      const distanceFromBottom = previousBox
+        ? previousBox.scrollHeight - previousBox.scrollTop - previousBox.clientHeight
+        : 0;
+      const [room, messages] = await Promise.all([
+        api(`/api/chat/rooms/${roomId}`),
+        api(`/api/chat/rooms/${roomId}/messages`, { query: { limit: 50 } }),
+      ]);
+      const keys = new Map();
+      for (const envelope of room.myKeys) {
+        try {
+          keys.set(envelope.keyVersion, await unwrapRoomKey(identity.privateKey, envelope));
+        } catch {
+          // Kunci dari perangkat lain atau identitas lama tidak bisa membuka versi ini.
+        }
+      }
+      attachmentUrls.forEach((url) => URL.revokeObjectURL(url));
+      attachmentUrls.length = 0;
+      const members = new Map(room.members.map((member) => [member.userId, member.fullName]));
+      currentRoom = { id: roomId, room, keys, members, messages };
+      const fingerprints = await Promise.all(room.members.map(async (member) => ({
+        name: member.fullName,
+        fingerprint: member.activeKey?.publicKey
+          ? await fingerprintPublicKey(member.activeKey.publicKey)
+          : "belum tersedia",
+      })));
+      const rendered = await renderMessages(messages, keys, members);
       const self = room.members.find((member) => member.userId === userId);
       const canManage = room.type === "GROUP" && ["OWNER", "ADMIN"].includes(self?.role);
       const memberRows = canManage ? room.members.map((member) => {
@@ -392,6 +469,7 @@ async function boot() {
                                 data-chat-remove="${esc(member.userId)}">Keluarkan</button>` : ""}
         </div>`;
       }).join("") : "";
+      clearAttachmentPreview();
       thread.innerHTML = `
         <div class="chat-thread__head">
           <div>
@@ -400,6 +478,7 @@ async function boot() {
           </div>
           <span class="tag tag--neutral">E2EE</span>
         </div>
+        <p id="chat-live" class="visually-hidden" aria-live="polite"></p>
         <details class="chat-details">
           <summary>Sidik jari kunci anggota</summary>
           <p class="muted mini">Bandingkan lewat kanal lain sebelum mengirim informasi sensitif. Server dapat mengganti kunci publik.</p>
@@ -417,9 +496,10 @@ async function boot() {
         <div id="chat-messages" class="chat-messages">
           ${rendered.length ? rendered.join("") : '<p class="muted mini">Belum ada pesan.</p>'}
         </div>
+        <div id="chat-attach-preview" class="chat-attach-preview" hidden></div>
         <form id="chat-send-form" class="chat-composer">
           <textarea name="message" class="chat-textarea" rows="2" maxlength="10000"
-                    placeholder="Tulis pesan terenkripsi...">${esc(previousDraft)}</textarea>
+                    aria-label="Tulis pesan" placeholder="Tulis pesan terenkripsi...">${esc(previousDraft)}</textarea>
           <div class="chat-composer__actions">
             <label class="btn btn--line btn--sm chat-attach" title="Pilih lampiran (maksimal 1 MB)">
               Lampiran
@@ -428,13 +508,73 @@ async function boot() {
             <button class="btn btn--dark btn--sm" type="submit">Kirim</button>
           </div>
         </form>`;
+      const attachmentInput = thread.querySelector('input[name="attachment"]');
+      attachmentInput?.addEventListener("change", () => showAttachmentPreview(attachmentInput.files[0]));
       const messageBox = thread.querySelector("#chat-messages");
       if (messageBox) {
         messageBox.scrollTop = distanceFromBottom < 40 ? messageBox.scrollHeight : previousTop;
       }
       if (markRead) {
         await api(`/api/chat/rooms/${roomId}/read`, { method: "POST" });
-        await reloadRooms();
+        const summary = rooms.find((item) => item.summary.id === roomId)?.summary;
+        if (summary) summary.unreadCount = 0;
+        renderRoomList();
+      }
+      } finally {
+        loadingRoom = false;
+      }
+    }
+
+    function appendEcho(plainText) {
+      const box = thread.querySelector("#chat-messages");
+      if (!box) return;
+      box.querySelector("p.muted.mini")?.remove();
+      const name = currentRoom?.members.get(userId) || "Kamu";
+      box.insertAdjacentHTML("beforeend", `<article class="chat-msg chat-msg--own">
+        <div class="chat-msg__head"><span>${esc(name)} (kamu)</span><span>${fmtDate(new Date().toISOString())}</span></div>
+        <div class="chat-msg__body">${esc(plainText)}</div>
+      </article>`);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    async function refreshMessages() {
+      if (loadingRoom) return;
+      if (!selectedId) return;
+      if (!currentRoom || currentRoom.id !== selectedId || !thread.querySelector("#chat-messages")) {
+        await openRoom(selectedId, { markRead: false });
+        return;
+      }
+      const box = thread.querySelector("#chat-messages");
+      const distanceFromBottom = box.scrollHeight - box.scrollTop - box.clientHeight;
+      const previousTop = box.scrollTop;
+      const messages = await api(`/api/chat/rooms/${selectedId}/messages`, { query: { limit: 50 } });
+      if (currentRoom?.id !== selectedId) return;
+      currentRoom.messages = messages;
+      const rendered = await renderMessages(messages, currentRoom.keys, currentRoom.members);
+      attachmentUrls.forEach((url) => URL.revokeObjectURL(url));
+      attachmentUrls.length = 0;
+      box.innerHTML = rendered.length ? rendered.join("") : '<p class="muted mini">Belum ada pesan.</p>';
+      box.scrollTop = distanceFromBottom < 40 ? box.scrollHeight : previousTop;
+    }
+
+    async function applyIncoming(message) {
+      if (!currentRoom || currentRoom.id !== message.roomId || loadingRoom || !thread.querySelector("#chat-messages")) {
+        scheduleRefresh("room");
+        return;
+      }
+      const box = thread.querySelector("#chat-messages");
+      const distanceFromBottom = box.scrollHeight - box.scrollTop - box.clientHeight;
+      const previousTop = box.scrollTop;
+      currentRoom.messages = [message, ...currentRoom.messages.filter((item) => item.id !== message.id)];
+      const rendered = await renderMessages(currentRoom.messages, currentRoom.keys, currentRoom.members);
+      if (currentRoom.id !== message.roomId) return;
+      attachmentUrls.forEach((url) => URL.revokeObjectURL(url));
+      attachmentUrls.length = 0;
+      box.innerHTML = rendered.length ? rendered.join("") : '<p class="muted mini">Belum ada pesan.</p>';
+      box.scrollTop = distanceFromBottom < 40 ? box.scrollHeight : previousTop;
+      if (message.senderId !== userId && !message.deletedAt) {
+        const live = thread.querySelector("#chat-live");
+        if (live) live.textContent = `${currentRoom.members.get(message.senderId) || "Anggota"} mengirim pesan baru`;
       }
     }
 
@@ -623,9 +763,20 @@ async function boot() {
       const button = event.target.closest("button[data-room]");
       const action = event.target.closest("button[data-chat-action]");
       const removeButton = event.target.closest("button[data-chat-remove]");
+      const deleteButton = event.target.closest("button[data-chat-delete]");
       try {
-        if (button) await openRoom(button.dataset.room);
-        else if (removeButton && selectedId) {
+        if (event.target.closest("button[data-clear-attachment]")) {
+          const input = thread.querySelector('input[name="attachment"]');
+          if (input) input.value = "";
+          clearAttachmentPreview();
+        } else if (button) await openRoom(button.dataset.room);
+        else if (deleteButton && selectedId) {
+          if (!window.confirm("Hapus pesan ini untuk semua anggota?")) return;
+          await api(`/api/chat/rooms/${selectedId}/messages/${deleteButton.dataset.chatDelete}`, {
+            method: "DELETE",
+          });
+          await refreshMessages();
+        } else if (removeButton && selectedId) {
           const room = await api(`/api/chat/rooms/${selectedId}`);
           await removeGroupMember(room, removeButton.dataset.chatRemove);
         } else if (action && selectedId) {
@@ -658,12 +809,17 @@ async function boot() {
       }
       const send = form.querySelector("button[type=submit]");
       send.disabled = true;
+      send.textContent = "Mengirim…";
       sending = true;
       try {
-        const room = await api(`/api/chat/rooms/${selectedId}`);
-        const keyInfo = room.myKeys.find((item) => item.keyVersion === room.currentKeyVersion);
-        if (!keyInfo) throw new Error("Kunci terbaru belum tersedia. Minta anggota mengirim rotasi kunci.");
-        const roomKey = await unwrapRoomKey(identity.privateKey, keyInfo);
+        const cached = currentRoom?.id === selectedId ? currentRoom : null;
+        const room = cached?.room || await api(`/api/chat/rooms/${selectedId}`);
+        let roomKey = cached?.keys.get(room.currentKeyVersion);
+        if (!roomKey) {
+          const keyInfo = room.myKeys.find((item) => item.keyVersion === room.currentKeyVersion);
+          if (!keyInfo) throw new Error("Kunci terbaru belum tersedia. Minta anggota mengirim rotasi kunci.");
+          roomKey = await unwrapRoomKey(identity.privateKey, keyInfo);
+        }
         const encrypted = file
           ? await encryptAttachment(roomKey, file, text)
           : await encryptText(roomKey, text);
@@ -680,15 +836,89 @@ async function boot() {
         });
         input.value = "";
         attachmentInput.value = "";
+        clearAttachmentPreview();
         toast(file ? "Lampiran terenkripsi terkirim" : "Pesan terenkripsi terkirim");
-        await openRoom(selectedId);
+        if (file) await refreshMessages();
+        else appendEcho(text);
       } catch (e) {
         notice.innerHTML = alertBox(e.message || "Pesan atau lampiran gagal dienkripsi atau dikirim.");
       } finally {
         sending = false;
         send.disabled = false;
+        send.textContent = "Kirim";
       }
     };
+
+    async function refreshNow({ rooms: refreshRooms = false } = {}) {
+      if (disposed) return;
+      if (polling || sending || loadingRoom) {
+        clearTimeout(refreshTimer);
+        refreshTimer = setTimeout(() => refreshNow({ rooms: refreshRooms }), 500);
+        return;
+      }
+      polling = true;
+      try {
+        await refreshMessages();
+        if (refreshRooms || Date.now() - roomsLoadedAt > 30000) await reloadRooms();
+      } catch {
+        // Pesan tetap tampil; aksi "Muat ulang" melaporkan galat secara eksplisit.
+      } finally {
+        polling = false;
+      }
+    }
+
+    const scheduleRefresh = (kind) => {
+      clearTimeout(refreshTimer);
+      refreshTimer = setTimeout(() => refreshNow({ rooms: kind === "room" }), 200);
+    };
+
+    // SSE membawa Bearer lewat fetch (EventSource tidak bisa mengatur header). Bila aliran
+    // terputus, siklus 10 detik tetap berjalan sebagai jaring pengaman.
+    const listenEvents = async () => {
+      while (!disposed) {
+        try {
+          streamAbort = new AbortController();
+          const res = await fetch(new URL("/api/chat/events", location.origin), {
+            headers: { Accept: "text/event-stream", Authorization: "Bearer " + currentToken() },
+            credentials: "omit",
+            signal: streamAbort.signal,
+          });
+          if (!res.ok || !res.body) throw new Error("stream " + res.status);
+          const reader = res.body.getReader();
+          const decoder = new TextDecoder();
+          let buffer = "";
+          for (;;) {
+            const { value, done } = await reader.read();
+            if (done) throw new Error("stream selesai");
+            buffer += decoder.decode(value, { stream: true }).replace(/\r/g, "");
+            let cut;
+            while ((cut = buffer.indexOf("\n\n")) >= 0) {
+              const frame = buffer.slice(0, cut);
+              buffer = buffer.slice(cut + 2);
+              const dataLine = frame.split("\n").find((line) => line.startsWith("data:"));
+              if (!dataLine) continue;
+              let event = { kind: "message" };
+              try {
+                event = JSON.parse(dataLine.slice(5).trim());
+              } catch {
+                // Frame tanpa JSON yang valid diabaikan; poll cadangan tetap berjalan.
+              }
+              if (event.kind === "message" && event.message) {
+                await applyIncoming(event.message);
+              } else {
+                scheduleRefresh(event.kind);
+              }
+            }
+          }
+        } catch {
+          if (disposed) return;
+          await new Promise((resolve) => setTimeout(resolve, 3000));
+        }
+      }
+    };
+
+    pollTimer = setInterval(() => refreshNow(), 10000);
+    listenEvents();
 
     await reloadRooms();
     if (startUserId && startUserId !== userId) {
@@ -696,20 +926,6 @@ async function boot() {
     } else if (rooms.length) {
       await openRoom(rooms[0].summary.id);
     }
-    pollTimer = setInterval(async () => {
-      if (disposed || polling || sending) return;
-      if (thread.querySelector("#chat-send-form")?.contains(document.activeElement)
-          || thread.querySelector("#chat-send-form input[type=file]")?.files.length) return;
-      polling = true;
-      try {
-        await reloadRooms();
-        if (selectedId) await openRoom(selectedId, { markRead: false });
-      } catch {
-        // Pesan tetap tampil; aksi "Muat ulang" melaporkan galat secara eksplisit.
-      } finally {
-        polling = false;
-      }
-    }, 5000);
   } catch (e) {
     if (!disposed) view.innerHTML = alertBox(e.message || "Chat gagal dimuat.");
   }

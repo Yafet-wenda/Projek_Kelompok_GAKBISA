@@ -9,6 +9,8 @@ import com.gakbisa.backend.repository.*;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.Instant;
 import java.util.*;
@@ -27,10 +29,12 @@ public class ChatService {
     private final ChatRoomKeyRepository roomKeys;
     private final ChatMessageRepository messages;
     private final ChatMessageNonceRepository nonces;
+    private final ChatEventBroker events;
 
     public ChatService(UserRepository users, UserKeyRepository userKeys, ChatRoomRepository rooms,
                        ChatMemberRepository members, ChatRoomKeyRepository roomKeys,
-                       ChatMessageRepository messages, ChatMessageNonceRepository nonces) {
+                       ChatMessageRepository messages, ChatMessageNonceRepository nonces,
+                       ChatEventBroker events) {
         this.users = users;
         this.userKeys = userKeys;
         this.rooms = rooms;
@@ -38,6 +42,7 @@ public class ChatService {
         this.roomKeys = roomKeys;
         this.messages = messages;
         this.nonces = nonces;
+        this.events = events;
     }
 
     @Transactional
@@ -109,6 +114,7 @@ public class ChatService {
         ChatMember second = newMember(room, other, ChatMemberRole.MEMBER);
         List<ChatMember> savedMembers = members.saveAll(List.of(first, second));
         storeRoomKeys(room, 1, List.of(creator, other), request.keys());
+        publishAfterCommit(List.of(creator.getId(), other.getId()), "room", room.getId());
         return roomView(room, actorId, savedMembers);
     }
 
@@ -143,6 +149,7 @@ public class ChatService {
         }
         List<ChatMember> savedMembers = members.saveAll(groupMembers);
         storeRoomKeys(room, 1, participants, request.keys());
+        publishAfterCommit(participants.stream().map(User::getId).toList(), "room", room.getId());
         return roomView(room, actorId, savedMembers);
     }
 
@@ -226,6 +233,7 @@ public class ChatService {
         target.setLeftAt(Instant.now());
         members.save(target);
         rotateKeys(room, activeMembers(roomId), request.keys());
+        publishAfterCommit(List.of(targetUserId), "room", roomId);
         return roomView(room, actorId);
     }
 
@@ -249,6 +257,7 @@ public class ChatService {
             members.save(remaining.getFirst());
         }
         rotateKeys(room, remaining, request.keys());
+        publishAfterCommit(List.of(actorId), "room", roomId);
     }
 
     @Transactional
@@ -275,7 +284,9 @@ public class ChatService {
         }
         reserveNonce(room, request.keyVersion(), iv);
         room.setUpdatedAt(Instant.now());
-        return toMessageView(messages.save(message));
+        MessageView view = toMessageView(messages.save(message));
+        publishAfterCommit(memberIds(roomId), "message", roomId, messageJson(view));
+        return view;
     }
 
     @Transactional(readOnly = true)
@@ -323,7 +334,9 @@ public class ChatService {
         message.setCiphertext(request.ciphertext());
         message.setIv(iv);
         message.setEditedAt(Instant.now());
-        return toMessageView(messages.save(message));
+        MessageView view = toMessageView(messages.save(message));
+        publishAfterCommit(memberIds(roomId), "message", roomId, messageJson(view));
+        return view;
     }
 
     @Transactional
@@ -338,7 +351,7 @@ public class ChatService {
         }
         if (!message.isDeleted()) {
             message.markDeleted();
-            messages.save(message);
+            publishAfterCommit(memberIds(roomId), "message", roomId, messageJson(toMessageView(messages.save(message))));
         }
     }
 
@@ -369,6 +382,43 @@ public class ChatService {
         room.setCurrentKeyVersion(nextVersion);
         room.setUpdatedAt(Instant.now());
         rooms.save(room);
+        publishAfterCommit(recipients.stream().map(User::getId).toList(), "room", room.getId());
+    }
+
+    /** Pemberitahuan dikirim setelah commit supaya klien tidak membaca data yang belum tersimpan. */
+    private void publishAfterCommit(List<UUID> recipients, String kind, UUID roomId) {
+        publishAfterCommit(recipients, kind, roomId, null);
+    }
+
+    private void publishAfterCommit(List<UUID> recipients, String kind, UUID roomId, String extraJson) {
+        if (recipients.isEmpty()) return;
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    events.publish(recipients, kind, roomId, extraJson);
+                }
+            });
+        } else {
+            events.publish(recipients, kind, roomId, extraJson);
+        }
+    }
+
+    private static String messageJson(MessageView view) {
+        return "{\"id\":\"" + view.id() + "\",\"roomId\":\"" + view.roomId()
+            + "\",\"senderId\":\"" + view.senderId() + "\",\"keyVersion\":" + view.keyVersion()
+            + ",\"messageType\":\"" + view.messageType() + "\",\"ciphertext\":" + quote(view.ciphertext())
+            + ",\"iv\":" + quote(view.iv()) + ",\"attachmentPath\":" + quote(view.attachmentPath())
+            + ",\"replyToId\":" + quote(view.replyToId()) + ",\"createdAt\":" + quote(view.createdAt())
+            + ",\"editedAt\":" + quote(view.editedAt()) + ",\"deletedAt\":" + quote(view.deletedAt()) + "}";
+    }
+
+    private static String quote(Object value) {
+        return value == null ? "null" : "\"" + value + "\"";
+    }
+
+    private List<UUID> memberIds(UUID roomId) {
+        return activeMembers(roomId).stream().map(member -> member.getUser().getId()).toList();
     }
 
     private void storeRoomKeys(ChatRoom room, int keyVersion, Collection<User> recipients,

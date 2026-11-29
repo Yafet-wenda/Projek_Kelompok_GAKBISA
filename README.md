@@ -7,6 +7,7 @@ halaman web (Thymeleaf SSR) sekaligus REST API (`/api/**`, JSON + JWT).
 GAKBISA/
 ├─ backend/            Aplikasi Spring Boot: halaman SSR, panel admin, dan REST API
 ├─ docs/API.md         Kontrak REST API
+├─ docs/deploy.md      Panduan tayang: environment, Docker, proxy, backup, monitoring
 ├─ docs/admin-verifikasi/  Skrip + tangkapan layar verifikasi panel admin
 ├─ docs/chat/          Catatan desain chat terenkripsi
 ├─ docs/laporan/       Proposal proyek
@@ -30,6 +31,9 @@ memakai kunci acak sementara dan semua token hangus setiap restart.
 cd backend
 ./mvnw spring-boot:run
 ```
+
+**Menayangkan ke server** (fat jar / Docker Compose, HTTPS, backup, monitoring):
+lihat [docs/deploy.md](docs/deploy.md).
 
 ## Fitur utama
 

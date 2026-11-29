@@ -1,2 +1,6 @@
 # Paket portable untuk menjalankan di PC lain (JRE besar + kredensial .env.supabase)
 jalankan-di-pc-lain/
+
+# Setelan IDE lokal
+.vscode/
+.idea/

@@ -5,6 +5,10 @@ export function setToken(value) {
   authToken = value || "";
 }
 
+export function currentToken() {
+  return authToken;
+}
+
 export class ApiError extends Error {
   constructor(status, message, body) {
     super(message);

@@ -33,14 +33,14 @@
 
             <div class="tabs" role="tablist">
                 <button type="button" class="tab active" role="tab" aria-selected="true"
-                        onclick="showTab('received', this)">
+                        data-tab="received">
                     <th:block th:replace="~{fragments/icons :: icon('inbox')}"></th:block>
                     <span>Permintaan masuk</span>
                     <span class="tag tag--warn" th:if="${!#lists.isEmpty(receivedBarters)}"
                           th:text="${receivedBarters.size()}">0</span>
                 </button>
                 <button type="button" class="tab" role="tab" aria-selected="false"
-                        onclick="showTab('sent', this)">
+                        data-tab="sent">
                     <th:block th:replace="~{fragments/icons :: icon('send')}"></th:block>
                     <span>Permintaan terkirim</span>
                     <span class="tag tag--neutral" th:if="${!#lists.isEmpty(sentBarters)}"
@@ -272,21 +272,6 @@
 
 <footer th:replace="~{fragments/footer :: footer}"></footer>
 <script th:src="@{/js/app.js}"></script>
-<script>
-    function showTab(name, btn) {
-        var received = document.getElementById('tab-received');
-        var sent = document.getElementById('tab-sent');
-        if (received) received.style.display = name === 'received' ? 'block' : 'none';
-        if (sent) sent.style.display = name === 'sent' ? 'block' : 'none';
-        document.querySelectorAll('.tabs .tab').forEach(function (tab) {
-            tab.classList.remove('active');
-            tab.setAttribute('aria-selected', 'false');
-        });
-        if (btn) {
-            btn.classList.add('active');
-            btn.setAttribute('aria-selected', 'true');
-        }
-    }
-</script>
+<script th:src="@{/js/barter-tabs.js}"></script>
 </body>
 </html>

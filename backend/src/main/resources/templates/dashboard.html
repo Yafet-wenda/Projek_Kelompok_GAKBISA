@@ -34,6 +34,13 @@
                 <th:block th:replace="~{fragments/icons :: icon('alert')}"></th:block>
                 <span th:text="${error}"></span>
             </div>
+            <div th:if="${!#authentication.principal.user.emailVerified}" class="notice notice--warning" role="status">
+                <th:block th:replace="~{fragments/icons :: icon('mail')}"></th:block>
+                <span>Email akunmu belum diverifikasi. Cek kotak masuk, atau minta tautan baru.</span>
+                <form th:action="@{/verifikasi-email/kirim-ulang}" method="post">
+                    <button type="submit" class="btn btn--line btn--sm">Kirim ulang tautan</button>
+                </form>
+            </div>
             <div th:if="${pendingBarters > 0}" class="notice notice--warning" role="status">
                 <th:block th:replace="~{fragments/icons :: icon('inbox')}"></th:block>
                 <span th:text="${pendingBarters} + ' permintaan barter menunggu jawabanmu.'"></span>

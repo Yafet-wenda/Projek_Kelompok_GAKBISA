@@ -1,10 +1,12 @@
 package com.gakbisa.backend.controller;
 
 import com.gakbisa.backend.dto.ChatDtos.*;
+import com.gakbisa.backend.service.ChatEventBroker;
 import com.gakbisa.backend.service.ChatService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.time.Instant;
 import java.util.List;
@@ -15,9 +17,17 @@ import java.util.UUID;
 public class ChatController {
 
     private final ChatService chat;
+    private final ChatEventBroker events;
 
-    public ChatController(ChatService chat) {
+    public ChatController(ChatService chat, ChatEventBroker events) {
         this.chat = chat;
+        this.events = events;
+    }
+
+    /** Aliran SSE berisi penanda perubahan ruang; isi pesan tetap diambil lewat API biasa. */
+    @GetMapping("/events")
+    public SseEmitter events() {
+        return events.subscribe(CurrentUser.id());
     }
 
     @PostMapping("/keys")

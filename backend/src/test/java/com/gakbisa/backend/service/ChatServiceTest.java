@@ -40,7 +40,8 @@ class ChatServiceTest {
         ChatRoomKeyRepository roomKeys = mock(ChatRoomKeyRepository.class);
         messages = mock(ChatMessageRepository.class);
         nonces = mock(ChatMessageNonceRepository.class);
-        service = new ChatService(users, userKeys, rooms, members, roomKeys, messages, nonces);
+        service = new ChatService(users, userKeys, rooms, members, roomKeys, messages, nonces,
+            mock(ChatEventBroker.class));
 
         actor = new User();
         actor.setId(actorId);
