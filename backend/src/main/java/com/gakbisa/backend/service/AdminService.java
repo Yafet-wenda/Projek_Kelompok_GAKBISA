@@ -112,7 +112,7 @@ public class AdminService {
         if (clean.length() > 80) throw new ValidationException("Nama kategori maksimal 80 karakter");
         categories.findByNameIgnoreCase(clean)
             .filter(other -> !other.getId().equals(id))
-            .ifPresent(other -> { throw new ValidationException("Nama kategori itu sudah dipakai"); });
+            .ifPresent(_ -> { throw new ValidationException("Nama kategori itu sudah dipakai"); });
         c.setName(clean);
         c.setDescription(description == null || description.isBlank() ? null : description.trim());
         return categories.save(c);
@@ -136,7 +136,7 @@ public class AdminService {
         if (clean.length() > 100) throw new ValidationException("Nama keahlian maksimal 100 karakter");
         skills.findByNameIgnoreCase(clean)
             .filter(other -> !other.getId().equals(id))
-            .ifPresent(other -> { throw new ValidationException("Nama keahlian itu sudah dipakai"); });
+            .ifPresent(_ -> { throw new ValidationException("Nama keahlian itu sudah dipakai"); });
         SkillCategory cat = categories.findById(categoryId)
             .orElseThrow(() -> new NotFoundException("Kategori tidak ditemukan"));
         s.setName(clean);
@@ -343,7 +343,7 @@ public class AdminService {
 
         users.findByEmail(mail)
             .filter(other -> !other.getId().equals(targetId))
-            .ifPresent(other -> { throw new ValidationException("Email itu sudah dipakai akun lain"); });
+            .ifPresent(_ -> { throw new ValidationException("Email itu sudah dipakai akun lain"); });
 
         target.setFullName(name);
         target.setEmail(mail);
@@ -359,7 +359,7 @@ public class AdminService {
 
     @Transactional
     public void deleteUser(UUID adminId, UUID targetId) {
-        User admin = requireAdmin(adminId);
+        requireAdmin(adminId);
         if (adminId.equals(targetId)) throw new ValidationException("Tidak dapat menghapus akun sendiri");
         User target = requireUser(targetId);
         if (target.getRole() == UserRole.ADMIN && target.getStatus() == AccountStatus.ACTIVE

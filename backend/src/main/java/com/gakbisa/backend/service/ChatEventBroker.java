@@ -40,12 +40,12 @@ public class ChatEventBroker {
 
     public SseEmitter subscribe(UUID userId) {
         SseEmitter emitter = new SseEmitter(SUBSCRIPTION_TTL.toMillis());
-        Set<SseEmitter> mine = clients.computeIfAbsent(userId, key -> ConcurrentHashMap.newKeySet());
+        Set<SseEmitter> mine = clients.computeIfAbsent(userId, _ -> ConcurrentHashMap.newKeySet());
         mine.add(emitter);
         Runnable remove = () -> remove(userId, emitter);
         emitter.onCompletion(remove);
         emitter.onTimeout(remove);
-        emitter.onError(error -> remove(userId, emitter));
+        emitter.onError(_ -> remove(userId, emitter));
         try {
             emitter.send(SseEmitter.event().comment("ready"));
         } catch (IOException ignored) {
