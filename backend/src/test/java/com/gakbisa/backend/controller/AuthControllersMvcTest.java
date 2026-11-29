@@ -2,7 +2,6 @@ package com.gakbisa.backend.controller;
 
 import com.gakbisa.backend.config.AppExceptions.UnauthorizedException;
 import com.gakbisa.backend.domain.UserRole;
-import com.gakbisa.backend.dto.UserDto;
 import com.gakbisa.backend.security.JwtService;
 import com.gakbisa.backend.service.AuthService;
 import com.gakbisa.backend.service.LoginService;
@@ -12,7 +11,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.MockMvc;
 
-import static com.gakbisa.backend.controller.ControllerMvcTestSupport.*;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;

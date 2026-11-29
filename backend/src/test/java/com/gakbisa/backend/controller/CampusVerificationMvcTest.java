@@ -10,7 +10,6 @@ import org.springframework.jdbc.core.RowMapper;
 import java.util.List;
 import java.util.UUID;
 
-import static com.gakbisa.backend.controller.ControllerMvcTestSupport.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;

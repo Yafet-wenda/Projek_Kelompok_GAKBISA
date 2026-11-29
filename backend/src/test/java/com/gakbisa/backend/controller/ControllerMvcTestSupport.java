@@ -5,7 +5,6 @@ import com.gakbisa.backend.domain.AccountStatus;
 import com.gakbisa.backend.domain.User;
 import com.gakbisa.backend.domain.UserRole;
 import com.gakbisa.backend.security.GakbisaUserDetails;
-import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.web.servlet.MockMvc;

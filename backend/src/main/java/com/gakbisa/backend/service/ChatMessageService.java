@@ -6,7 +6,6 @@ import com.gakbisa.backend.config.AppExceptions.ValidationException;
 import com.gakbisa.backend.domain.ChatMessage;
 import com.gakbisa.backend.domain.ChatMessageType;
 import com.gakbisa.backend.domain.ChatRoom;
-import com.gakbisa.backend.domain.ChatRoomKey;
 import com.gakbisa.backend.domain.User;
 import com.gakbisa.backend.repository.ChatMessageRepository;
 import com.gakbisa.backend.repository.ChatRoomKeyRepository;
@@ -16,7 +15,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.sql.Timestamp;
 import java.time.Instant;
@@ -42,7 +40,6 @@ public class ChatMessageService {
     private final ChatRoomService rooms;
     private final ChatMessageRepository messages;
     private final ChatRoomKeyRepository roomKeys;
-    private final ChatMemberRepository members;
     private final UserRepository users;
     private final JdbcTemplate jdbc;
     private final NotificationService notifications;
@@ -56,7 +53,6 @@ public class ChatMessageService {
         this.rooms = rooms;
         this.messages = messages;
         this.roomKeys = roomKeys;
-        this.members = members;
         this.users = users;
         this.jdbc = jdbc;
         this.notifications = notifications;
@@ -118,7 +114,7 @@ public class ChatMessageService {
         validateIv(request.iv());
         validateAttachment(roomId, type, request.attachmentPath());
         if (request.replyToId() != null) {
-            ChatMessage parent = messages.findById(request.replyToId())
+            messages.findById(request.replyToId())
                 .filter(m -> m.getRoom().getId().equals(roomId) && !m.isDeleted())
                 .orElseThrow(() -> new ValidationException("Pesan yang dibalas tidak tersedia di ruang ini"));
         }
