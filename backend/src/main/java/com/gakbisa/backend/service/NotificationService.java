@@ -45,7 +45,7 @@ public class NotificationService {
         Notification n = notifications.findById(notificationId)
             .orElseThrow(() -> new NotFoundException("Notifikasi tidak ditemukan"));
         if (!n.getUser().getId().equals(userId)) {
-            throw new ForbiddenException("Notifikasi bukan milik Anda");
+            throw new ForbiddenException("Notifikasi bukan milikmu");
         }
         n.setRead(true);
         notifications.save(n);

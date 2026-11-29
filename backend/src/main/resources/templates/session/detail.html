@@ -171,7 +171,7 @@
 
             <div th:if="${hasReviewed}" class="notice notice--success" style="margin-top:28px;" role="status">
                 <th:block th:replace="~{fragments/icons :: icon('star')}"></th:block>
-                <span>Ulasan Anda sudah tersimpan.</span>
+                <span>Ulasanmu sudah tersimpan.</span>
             </div>
 
             <section th:if="${sesi.status.name() == 'COMPLETED' and !hasReviewed}" class="panel" style="margin-top:28px;">
@@ -183,7 +183,7 @@
                 </div>
                 <div class="panel-body">
                     <p class="muted small" style="margin-bottom:22px;">
-                        Bantu rekan belajar Anda membangun reputasi dengan ulasan yang membangun.
+                        Bantu partner belajarmu membangun reputasi dengan ulasan yang membangun.
                     </p>
                     <form th:action="@{'/reviews/session/' + ${sesi.id}}" method="post">
                         <div class="field">
@@ -198,7 +198,7 @@
                         <div class="field" style="margin-top:18px;">
                             <label for="reviewComment">Ulasan pengalaman belajar (opsional)</label>
                             <textarea id="reviewComment" name="comment" rows="3"
-                                      placeholder="Bagaimana penyampaian materi, komunikasi, dan ketepatan waktu partner belajar Anda?"></textarea>
+                                      placeholder="Bagaimana penyampaian materi, komunikasi, dan ketepatan waktu partner belajarmu?"></textarea>
                         </div>
                         <div class="form-actions">
                             <button type="submit" class="btn btn--dark">

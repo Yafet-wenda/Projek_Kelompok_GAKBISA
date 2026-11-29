@@ -13,7 +13,7 @@
             <header class="page-head">
                 <div>
                     <span class="eyebrow">Rekomendasi</span>
-                    <h1 class="display">Cari rekan belajar</h1>
+                    <h1 class="display">Cari partner belajar</h1>
                     <p class="lede">
                         Rekomendasi dihitung dari irisan keahlian dua arah, level,
                         kelengkapan profil, dan reputasi ulasan.
@@ -23,7 +23,7 @@
 
             <form class="searchbar" th:action="@{/matching}" method="get" role="search">
                 <input type="search" name="keyword" th:value="${keyword}"
-                       placeholder="Cari nama rekan atau keahlian"
+                       placeholder="Cari nama partner atau keahlian"
                        aria-label="Kata kunci pencarian partner">
                 <button type="submit" class="btn btn--dark btn--sm">
                     <th:block th:replace="~{fragments/icons :: icon('search')}"></th:block>

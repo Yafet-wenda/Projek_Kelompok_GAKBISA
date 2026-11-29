@@ -476,7 +476,7 @@ async function boot() {
             <h2 class="chat-thread__title">${esc(roomTitle({ summary: rooms.find((item) => item.summary.id === roomId)?.summary || {}, room }, userId))}</h2>
             <div class="muted mini">${room.members.map((member) => esc(member.fullName)).join(", ")}</div>
           </div>
-          <span class="tag tag--neutral">E2EE</span>
+          <span class="tag tag--neutral">Enkripsi ujung-ke-ujung</span>
         </div>
         <p id="chat-live" class="visually-hidden" aria-live="polite"></p>
         <details class="chat-details">

@@ -14,7 +14,7 @@
                 <div>
                     <span class="eyebrow">Tawaran baru</span>
                     <h1 class="display">Ajak barter</h1>
-                    <p class="lede">Pilih keahlian yang Anda tawarkan dan yang ingin Anda pelajari dari rekan ini.</p>
+                    <p class="lede">Pilih keahlian yang kamu tawarkan dan yang ingin kamu pelajari dari partner ini.</p>
                 </div>
             </header>
 
@@ -53,7 +53,7 @@
                     <div th:if="${#lists.isEmpty(myOfferSkills)}" class="notice notice--warning" role="status">
                         <th:block th:replace="~{fragments/icons :: icon('alert')}"></th:block>
                         <div>
-                            Anda belum memiliki keahlian yang ditawarkan (OFFER).
+                            Kamu belum punya keahlian yang bisa diajarkan.
                             <a th:href="@{/profile/skills}" class="link">Tambahkan keahlian sekarang</a>.
                         </div>
                     </div>
@@ -63,9 +63,9 @@
 
                         <div class="form-grid">
                             <div class="field">
-                                <label for="offeredUserSkillId">Keahlian yang Anda tawarkan <span style="color:var(--red);">*</span></label>
+                                <label for="offeredUserSkillId">Keahlian yang kamu tawarkan <span style="color:var(--red);">*</span></label>
                                 <select th:field="*{offeredUserSkillId}" id="offeredUserSkillId" required>
-                                    <option value="">Pilih keahlian yang akan Anda ajarkan</option>
+                                    <option value="">Pilih keahlian yang akan kamu ajarkan</option>
                                     <option th:each="us : ${myOfferSkills}"
                                             th:value="${us.id}"
                                             th:text="${us.skill.name} + (${us.level != null} ? ' (' + ${@label.level(us.level)} + ')' : '')">Keahlian</option>
@@ -75,9 +75,9 @@
                             </div>
 
                             <div class="field">
-                                <label for="wantedUserSkillId">Keahlian yang ingin Anda pelajari <span style="color:var(--red);">*</span></label>
+                                <label for="wantedUserSkillId">Keahlian yang ingin kamu pelajari <span style="color:var(--red);">*</span></label>
                                 <select th:field="*{wantedUserSkillId}" id="wantedUserSkillId" required>
-                                    <option value="">Pilih keahlian yang ingin Anda pelajari</option>
+                                    <option value="">Pilih keahlian yang ingin kamu pelajari</option>
                                     <option th:each="us : ${myWantSkills}"
                                             th:value="${us.id}"
                                             th:text="${us.skill.name} + (${us.level != null} ? ' (' + ${@label.level(us.level)} + ')' : '')">Keahlian</option>
@@ -95,14 +95,14 @@
 
                         <div class="exchange" style="padding:18px;margin-bottom:22px;">
                             <div class="exchange__side">
-                                <span class="exchange__label">Anda ajarkan</span>
-                                <span class="muted small">Pilihan keahlian Anda</span>
+                                <span class="exchange__label">Kamu ajarkan</span>
+                                <span class="muted small">Pilihan keahlianmu</span>
                             </div>
                             <div class="exchange__arrow">
                                 <th:block th:replace="~{fragments/icons :: icon('swap')}"></th:block>
                             </div>
                             <div class="exchange__side exchange__side--right">
-                                <span class="exchange__label">Anda pelajari dari</span>
+                                <span class="exchange__label">Kamu pelajari dari</span>
                                 <span class="muted small" th:text="${targetUser.fullName}">Nama partner</span>
                             </div>
                         </div>
@@ -126,15 +126,15 @@
                 <div class="stack" style="margin-top:14px;gap:12px;">
                     <div class="tip">
                         <th:block th:replace="~{fragments/icons :: icon('check')}"></th:block>
-                        <span class="muted small">Tawarkan keahlian yang benar-benar siap Anda ajarkan kepada rekan.</span>
+                        <span class="muted small">Tawarkan keahlian yang benar-benar siap kamu ajarkan kepada partner.</span>
                     </div>
                     <div class="tip">
                         <th:block th:replace="~{fragments/icons :: icon('check')}"></th:block>
-                        <span class="muted small">Tulis pesan pengantar yang sopan dan cantumkan ketersediaan waktu luang Anda.</span>
+                        <span class="muted small">Tulis pesan pengantar yang sopan dan cantumkan ketersediaan waktu luangmu.</span>
                     </div>
                     <div class="tip">
                         <th:block th:replace="~{fragments/icons :: icon('check')}"></th:block>
-                        <span class="muted small">Setelah tawaran diterima, Anda bisa langsung menjadwalkan sesi belajar lewat Jitsi Meet.</span>
+                        <span class="muted small">Setelah tawaran diterima, kamu bisa langsung menjadwalkan sesi belajar lewat Jitsi Meet.</span>
                     </div>
                 </div>
             </section>

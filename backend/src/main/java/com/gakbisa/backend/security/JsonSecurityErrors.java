@@ -24,7 +24,7 @@ public class JsonSecurityErrors implements AuthenticationEntryPoint, AccessDenie
     @Override
     public void handle(HttpServletRequest request, HttpServletResponse response,
                        AccessDeniedException ex) throws IOException {
-        write(response, 403, "Forbidden", "Anda tidak berhak mengakses sumber daya ini");
+        write(response, 403, "Forbidden", "Kamu tidak berhak mengakses sumber daya ini");
     }
 
     private void write(HttpServletResponse response, int status, String error, String message) throws IOException {

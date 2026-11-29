@@ -32,7 +32,7 @@ public class WebSecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 .dispatcherTypeMatchers(DispatcherType.ERROR, DispatcherType.FORWARD).permitAll()
                 .requestMatchers(HttpMethod.GET, "/", "/index.html", "/login", "/register", "/catalog",
-                    "/lupa-sandi", "/reset-sandi", "/verifikasi-email",
+                    "/lupa-sandi", "/reset-sandi", "/verifikasi-email", "/web/api/me",
                     "/css/**", "/js/**", "/images/**", "/media/profile/**", "/web/portfolios/*/content").permitAll()
                 .requestMatchers(HttpMethod.HEAD, "/", "/index.html", "/login", "/register", "/catalog",
                     "/css/**", "/js/**", "/images/**", "/media/profile/**", "/web/portfolios/*/content").permitAll()

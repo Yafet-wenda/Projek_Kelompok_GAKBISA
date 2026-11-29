@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/head :: head('Keahlian Anda')}"></head>
+<head th:replace="~{fragments/head :: head('Keahlian saya')}"></head>
 <body>
 <nav th:replace="~{fragments/navbar :: navbar}"></nav>
 
@@ -13,9 +13,9 @@
             <header class="page-head">
                 <div>
                     <span class="eyebrow">Profil keahlian</span>
-                    <h1 class="display">Keahlian Anda</h1>
+                    <h1 class="display">Keahlian saya</h1>
                     <p class="lede">
-                        Daftar keahlian yang Anda ajarkan dan yang ingin Anda pelajari. Sistem
+                        Daftar keahlian yang kamu ajarkan dan yang ingin kamu pelajari. Sistem
                         rekomendasi memakai daftar ini untuk mencari partner paling cocok.
                     </p>
                 </div>
@@ -34,7 +34,7 @@
                 <div class="panel-head">
                     <div>
                         <span class="kicker">Ditawarkan</span>
-                        <h2>Yang bisa Anda ajarkan</h2>
+                        <h2>Yang bisa kamu ajarkan</h2>
                     </div>
                     <span class="muted small" th:text="${offerSkills.size()} + ' keahlian'">0 keahlian</span>
                 </div>
@@ -68,7 +68,7 @@
                 <div class="panel-head">
                     <div>
                         <span class="kicker">Dicari</span>
-                        <h2>Yang ingin Anda pelajari</h2>
+                        <h2>Yang ingin kamu pelajari</h2>
                     </div>
                     <span class="muted small" th:text="${wantSkills.size()} + ' keahlian'">0 keahlian</span>
                 </div>
@@ -141,11 +141,11 @@
                                 <div class="choice-grid">
                                     <label class="choice" for="typeOffer">
                                         <input type="radio" th:field="*{type}" value="OFFER" id="typeOffer">
-                                        <span>Anda ajarkan</span>
+                                        <span>Kamu ajarkan</span>
                                     </label>
                                     <label class="choice" for="typeWant">
                                         <input type="radio" th:field="*{type}" value="WANT" id="typeWant">
-                                        <span>Anda pelajari</span>
+                                        <span>Kamu pelajari</span>
                                     </label>
                                 </div>
                                 <p th:if="${#fields.hasErrors('type')}" class="field__error" th:errors="*{type}"></p>

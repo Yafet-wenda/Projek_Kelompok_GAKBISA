@@ -15,7 +15,7 @@
                     <span class="eyebrow">Siklus barter</span>
                     <h1 class="display">Permintaan barter</h1>
                     <p class="lede">
-                        Tawaran pertukaran keahlian yang masuk ke akun Anda, dan yang Anda
+                        Tawaran pertukaran keahlian yang masuk ke akunmu, dan yang kamu
                         kirimkan kepada orang lain. Setiap tawaran berjalan dari menunggu,
                         diterima, lalu menjadi sesi belajar.
                     </p>
@@ -57,7 +57,7 @@
                         <h3>Belum ada permintaan masuk</h3>
                         <p>
                             Tawaran dari pengguna lain akan tampil di sini setelah profil
-                            dan keahlian Anda lengkap.
+                            dan keahlianmu lengkap.
                         </p>
                         <a th:href="@{/profile/skills}" class="btn btn--dark btn--sm">
                             <th:block th:replace="~{fragments/icons :: icon('plus')}"></th:block>
@@ -149,7 +149,7 @@
                         </span>
                         <h3>Belum ada permintaan terkirim</h3>
                         <p>
-                            Temukan pengguna yang menguasai keahlian yang ingin Anda
+                            Temukan pengguna yang menguasai keahlian yang ingin kamu
                             pelajari, lalu kirim tawaran barter pertama.
                         </p>
                         <a th:href="@{/matching}" class="btn btn--dark btn--sm">
@@ -179,7 +179,7 @@
 
                             <div class="exchange" style="margin-top:14px;">
                                 <div class="exchange__side">
-                                    <span class="exchange__label">Anda menawarkan</span>
+                                    <span class="exchange__label">Kamu menawarkan</span>
                                     <span class="exchange__value">
                                         <span class="tag tag--offer" th:text="${barter.offeredUserSkill?.skill?.name ?: '-'}">Keahlian</span>
                                         <span class="muted mini" th:if="${barter.offeredUserSkill?.level != null}"
@@ -190,7 +190,7 @@
                                     <th:block th:replace="~{fragments/icons :: icon('swap')}"></th:block>
                                 </div>
                                 <div class="exchange__side exchange__side--right">
-                                    <span class="exchange__label">Ingin Anda pelajari</span>
+                                    <span class="exchange__label">Ingin kamu pelajari</span>
                                     <span class="exchange__value">
                                         <span class="tag tag--want" th:text="${barter.wantedUserSkill?.skill?.name ?: '-'}">Keahlian</span>
                                         <span class="muted mini" th:if="${barter.wantedUserSkill?.level != null}"
@@ -257,9 +257,9 @@
             </section>
 
             <section class="panel">
-                <div class="kicker">Butuh rekan lain?</div>
+                <div class="kicker">Butuh partner lain?</div>
                 <p class="muted small" style="margin:12px 0 16px;">
-                    Lihat rekomendasi yang dihitung dari keahlian tawar dan cari Anda.
+                    Lihat rekomendasi yang dihitung dari keahlian tawar dan cari kamu.
                 </p>
                 <a th:href="@{/matching}" class="btn btn--dark btn--sm btn--block">
                     <th:block th:replace="~{fragments/icons :: icon('users')}"></th:block>

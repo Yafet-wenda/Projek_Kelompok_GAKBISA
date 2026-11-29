@@ -275,7 +275,7 @@ public class WebController {
             .orElseThrow(() -> new NotFoundException("Permintaan barter tidak ditemukan"));
         boolean requester = uid.equals(b.getRequester().getId());
         boolean receiver = uid.equals(b.getTargetUser().getId());
-        if (!requester && !receiver) throw new ForbiddenException("Anda bukan peserta barter ini");
+        if (!requester && !receiver) throw new ForbiddenException("Kamu bukan peserta barter ini");
         model.addAttribute("barter", b);
         model.addAttribute("user", requireUser(uid));
         model.addAttribute("canAccept", receiver && b.getStatus() == BarterStatus.PENDING);
@@ -478,7 +478,7 @@ public class WebController {
             ReviewCreateRequest req = new ReviewCreateRequest(id, (short) rating, comment);
             validate(req);
             reviewService.create(uid, req);
-        }, ra, "Terima kasih atas ulasan Anda!",
+        }, ra, "Terima kasih atas ulasanmu!",
             "Ulasan tidak dapat dikirim. Pilih rating 1–5 dan komentar maksimal 2000 karakter untuk sesi selesai yang belum diulas.");
         return "redirect:/sessions/" + id;
     }
@@ -534,7 +534,7 @@ public class WebController {
             return "redirect:/portfolio";
         } catch (ValidationException | ForbiddenException | NotFoundException | UnauthorizedException
                  | jakarta.validation.ValidationException | IOException e) {
-            model.addAttribute("error", "Unggah belum berhasil. Periksa judul, jenis, dan ukuran berkas, lalu pilih kembali berkas Anda.");
+            model.addAttribute("error", "Unggah belum berhasil. Periksa judul, jenis, dan ukuran berkas, lalu pilih kembali berkasmu.");
             return "portfolio/upload";
         }
     }

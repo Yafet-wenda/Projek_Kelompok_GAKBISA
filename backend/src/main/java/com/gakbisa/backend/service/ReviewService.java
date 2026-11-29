@@ -48,10 +48,10 @@ public class ReviewService {
         } else if (b.getTargetUser().getId().equals(reviewerId)) {
             reviewee = b.getRequester();
         } else {
-            throw new ForbiddenException("Anda bukan peserta sesi ini");
+            throw new ForbiddenException("Kamu bukan peserta sesi ini");
         }
         if (reviews.existsBySession_IdAndReviewerId(s.getId(), reviewerId)) {
-            throw new ValidationException("Anda sudah memberikan ulasan untuk sesi ini");
+            throw new ValidationException("Kamu sudah memberikan ulasan untuk sesi ini");
         }
 
         Review r = new Review();

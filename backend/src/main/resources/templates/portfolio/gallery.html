@@ -41,8 +41,8 @@
                     </span>
                     <h3>Belum ada portofolio</h3>
                     <p th:if="${portfolioOwner == null}">
-                        Unggah karya terbaik Anda untuk meyakinkan calon partner barter
-                        dan menunjukkan kualitas keahlian Anda.
+                        Unggah karya terbaikmu untuk meyakinkan calon partner barter
+                        dan menunjukkan kualitas keahlianmu.
                     </p>
                     <p th:if="${portfolioOwner != null}">
                         Pengguna ini belum mempublikasikan karya portofolio.
@@ -147,11 +147,11 @@
                     </div>
                     <div class="tip">
                         <th:block th:replace="~{fragments/icons :: icon('check')}"></th:block>
-                        <span class="muted small">Tulis penjelasan singkat mengenai peran dan alat atau teknologi yang Anda gunakan.</span>
+                        <span class="muted small">Tulis penjelasan singkat mengenai peran dan alat atau teknologi yang kamu gunakan.</span>
                     </div>
                     <div class="tip">
                         <th:block th:replace="~{fragments/icons :: icon('check')}"></th:block>
-                        <span class="muted small">Set visibilitas ke <strong>Publik</strong> agar dapat dilihat calon mitra barter.</span>
+                        <span class="muted small">Set visibilitas ke <strong>Publik</strong> agar dapat dilihat calon partner barter.</span>
                     </div>
                 </div>
                 <a th:href="@{/portfolio/upload}" class="btn btn--dark btn--sm btn--block" style="margin-top:18px;">

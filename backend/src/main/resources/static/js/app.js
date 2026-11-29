@@ -282,7 +282,7 @@ document.addEventListener('DOMContentLoaded', function () {
       throw new ApiError("Koneksi ke server gagal. Pastikan aplikasi masih berjalan.", 0);
     }
     if (res.redirected && res.url.includes("/login")) {
-      throw new ApiError("Sesi Anda berakhir. Silakan masuk lagi.", 401);
+      throw new ApiError("Sesimu berakhir. Silakan masuk lagi.", 401);
     }
     const text = await res.text();
     let data = null;

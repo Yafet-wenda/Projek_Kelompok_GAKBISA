@@ -5,6 +5,7 @@ import com.gakbisa.backend.service.ChatEventBroker;
 import com.gakbisa.backend.service.ChatService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
@@ -37,8 +38,10 @@ public class ChatController {
     }
 
     @GetMapping("/keys/me")
-    public UserKeyView myKey() {
-        return chat.myKey(CurrentUser.id());
+    public ResponseEntity<UserKeyView> myKey() {
+        return chat.findMyKey(CurrentUser.id())
+            .map(ResponseEntity::ok)
+            .orElseGet(() -> ResponseEntity.noContent().build());
     }
 
     @GetMapping("/keys/users/{userId}")

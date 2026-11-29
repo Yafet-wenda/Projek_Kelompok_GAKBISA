@@ -188,7 +188,7 @@ public class SessionService {
 
     private void requireParticipant(BarterRequest b, UUID actorId) {
         if (!b.getRequester().getId().equals(actorId) && !b.getTargetUser().getId().equals(actorId)) {
-            throw new ForbiddenException("Anda bukan peserta sesi ini");
+            throw new ForbiddenException("Kamu bukan peserta sesi ini");
         }
     }
 

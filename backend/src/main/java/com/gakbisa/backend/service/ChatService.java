@@ -76,9 +76,9 @@ public class ChatService {
     }
 
     @Transactional(readOnly = true)
-    public UserKeyView myKey(UUID actorId) {
+    public Optional<UserKeyView> findMyKey(UUID actorId) {
         requireActiveUser(actorId);
-        return toUserKeyView(activeKey(actorId));
+        return userKeys.findFirstByUser_IdAndActiveTrue(actorId).map(ChatService::toUserKeyView);
     }
 
     @Transactional(readOnly = true)

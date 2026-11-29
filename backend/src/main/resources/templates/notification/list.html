@@ -14,7 +14,7 @@
                 <div>
                     <span class="eyebrow">Pusat notifikasi</span>
                     <h1 class="display">Kabar terbaru</h1>
-                    <p class="lede">Pemberitahuan aktivitas barter, sesi belajar, dan akun Anda.</p>
+                    <p class="lede">Pemberitahuan aktivitas barter, sesi belajar, dan akunmu.</p>
                 </div>
                 <div class="page-head__aside" th:if="${!#lists.isEmpty(notifications)}">
                     <form th:action="@{/notifications/read-all}" method="post" style="margin:0;">
@@ -42,7 +42,7 @@
                     </span>
                     <h3>Belum ada notifikasi</h3>
                     <p>
-                        Anda akan menerima pemberitahuan setiap ada tawaran barter masuk,
+                        Kamu akan menerima pemberitahuan setiap ada tawaran barter masuk,
                         sesi belajar baru dijadwalkan, atau ulasan yang diberikan.
                     </p>
                 </div>
@@ -104,7 +104,7 @@
                     </div>
                     <div class="tip">
                         <th:block th:replace="~{fragments/icons :: icon('star')}"></th:block>
-                        <span class="muted small"><strong>Ulasan:</strong> rating dan masukan dari rekan belajar.</span>
+                        <span class="muted small"><strong>Ulasan:</strong> rating dan masukan dari partner belajar.</span>
                     </div>
                 </div>
             </section>

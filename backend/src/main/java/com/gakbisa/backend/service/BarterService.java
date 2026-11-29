@@ -154,7 +154,7 @@ public class BarterService {
         UserSkill us = userSkills.findById(userSkillId)
             .orElseThrow(() -> new NotFoundException("Keahlian pengguna tidak ditemukan"));
         if (!us.getUser().getId().equals(userId)) {
-            throw new ForbiddenException("Keahlian bukan milik Anda");
+            throw new ForbiddenException("Keahlian bukan milikmu");
         }
         if (us.getType() != expectedType) {
             throw new ValidationException("Keahlian harus bertipe " + expectedType);
@@ -167,7 +167,7 @@ public class BarterService {
     public BarterRequest viewFor(UUID actorId, UUID barterId) {
         BarterRequest b = require(barterId);
         if (!b.getRequester().getId().equals(actorId) && !b.getTargetUser().getId().equals(actorId)) {
-            throw new ForbiddenException("Anda bukan pihak dalam permintaan barter ini");
+            throw new ForbiddenException("Kamu bukan pihak dalam permintaan barter ini");
         }
         return b;
     }

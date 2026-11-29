@@ -37,8 +37,11 @@ public class WebDataController {
     }
 
     @GetMapping("/web/api/me")
-    public UserDto me() {
-        return UserDto.from(users.require(CurrentUser.id()));
+    public ResponseEntity<?> me(Authentication authentication) {
+        if (authentication == null || !(authentication.getPrincipal() instanceof GakbisaUserDetails)) {
+            return ResponseEntity.ok(Map.of("login", false));
+        }
+        return ResponseEntity.ok(UserDto.from(users.require(CurrentUser.id())));
     }
 
     @GetMapping("/web/api/notifications")
