@@ -3,11 +3,16 @@ package com.gakbisa.backend.service;
 import com.gakbisa.backend.config.AppExceptions.ValidationException;
 import com.gakbisa.backend.domain.User;
 import com.gakbisa.backend.repository.UserRepository;
+import com.gakbisa.backend.service.image.ImageFormatRegistry;
+import com.gakbisa.backend.service.image.JpegImageFormat;
+import com.gakbisa.backend.service.image.PngImageFormat;
+import com.gakbisa.backend.service.image.WebpImageFormat;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.mock.web.MockMultipartFile;
 
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -22,7 +27,9 @@ class ProfileMediaServiceTest {
     Path tempDir;
 
     private ProfileMediaService service(UserRepository users) {
-        return new ProfileMediaService(users, tempDir.toString());
+        ImageFormatRegistry formats = new ImageFormatRegistry(
+            List.of(new JpegImageFormat(), new PngImageFormat(), new WebpImageFormat()));
+        return new ProfileMediaService(users, formats, tempDir.toString());
     }
 
     @Test

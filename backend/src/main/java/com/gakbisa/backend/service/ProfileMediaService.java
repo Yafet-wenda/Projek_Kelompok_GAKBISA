@@ -3,6 +3,8 @@ package com.gakbisa.backend.service;
 import com.gakbisa.backend.config.AppExceptions.ValidationException;
 import com.gakbisa.backend.domain.User;
 import com.gakbisa.backend.repository.UserRepository;
+import com.gakbisa.backend.service.image.ImageFormatRegistry;
+import com.gakbisa.backend.service.image.ProfileImageFormat;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,11 +22,14 @@ public class ProfileMediaService {
     private static final long BANNER_MAX_BYTES = 10L * 1024 * 1024;
 
     private final UserRepository users;
+    private final ImageFormatRegistry imageFormats;
     private final Path root;
 
     public ProfileMediaService(UserRepository users,
+                               ImageFormatRegistry imageFormats,
                                @Value("${gakbisa.profile-media.directory:uploads/profile-media}") String directory) {
         this.users = users;
+        this.imageFormats = imageFormats;
         this.root = Path.of(directory).toAbsolutePath().normalize();
     }
 
@@ -59,15 +64,13 @@ public class ProfileMediaService {
             throw new ValidationException("Foto tidak dapat dibaca");
         }
 
-        String detected = detectImage(content);
-        if (detected == null) {
-            throw new ValidationException("Hanya JPG, PNG, atau WEBP yang diperbolehkan");
-        }
+        ProfileImageFormat format = imageFormats.detect(content).orElseThrow(
+            () -> new ValidationException("Hanya JPG, PNG, atau WEBP yang diperbolehkan"));
 
         try {
             Path directory = root.resolve(kind);
             Files.createDirectories(directory);
-            String fileName = userId + "-" + UUID.randomUUID() + "." + detected;
+            String fileName = userId + "-" + UUID.randomUUID() + "." + format.extension();
             Path target = directory.resolve(fileName);
             Files.write(target, content);
 
@@ -94,25 +97,4 @@ public class ProfileMediaService {
         }
     }
 
-    private static String detectImage(byte[] content) {
-        if (content.length >= 3
-            && (content[0] & 0xff) == 0xff
-            && (content[1] & 0xff) == 0xd8
-            && (content[2] & 0xff) == 0xff) {
-            return "jpg";
-        }
-        if (content.length >= 8
-            && content[0] == (byte) 0x89 && content[1] == 0x50
-            && content[2] == 0x4e && content[3] == 0x47
-            && content[4] == 0x0d && content[5] == 0x0a
-            && content[6] == 0x1a && content[7] == 0x0a) {
-            return "png";
-        }
-        if (content.length >= 12
-            && content[0] == 'R' && content[1] == 'I' && content[2] == 'F' && content[3] == 'F'
-            && content[8] == 'W' && content[9] == 'E' && content[10] == 'B' && content[11] == 'P') {
-            return "webp";
-        }
-        return null;
     }
-}
