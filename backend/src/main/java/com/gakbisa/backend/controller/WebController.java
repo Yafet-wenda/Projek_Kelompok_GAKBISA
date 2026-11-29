@@ -44,6 +44,7 @@ import com.gakbisa.backend.service.AdminService;
 import com.gakbisa.backend.service.AccountSecurityService;
 import com.gakbisa.backend.service.AuthService;
 import com.gakbisa.backend.service.BarterService;
+import com.gakbisa.backend.service.LandingStatsService;
 import com.gakbisa.backend.service.MatchingService;
 import com.gakbisa.backend.service.NotificationService;
 import com.gakbisa.backend.service.PortfolioService;
@@ -108,6 +109,7 @@ public class WebController {
     private final ProfileMediaService profileMedia;
     private final JwtService jwtService;
     private final AccountSecurityService accountSecurity;
+    private final LandingStatsService landingStats;
 
     public WebController(AuthService auth, UserService userService, UserRepository userRepository,
                          SkillCategoryRepository categoryRepository, SkillRepository skillRepository,
@@ -117,7 +119,8 @@ public class WebController {
                          LearningSessionRepository sessionRepository, NotificationService notificationService,
                          NotificationRepository notificationRepository, ReviewService reviewService,
                          AdminService adminService, Validator validator, ProfileMediaService profileMedia,
-                         JwtService jwtService, AccountSecurityService accountSecurity) {
+                         JwtService jwtService, AccountSecurityService accountSecurity,
+                         LandingStatsService landingStats) {
         this.auth = auth;
         this.userService = userService;
         this.userRepository = userRepository;
@@ -138,6 +141,7 @@ public class WebController {
         this.profileMedia = profileMedia;
         this.jwtService = jwtService;
         this.accountSecurity = accountSecurity;
+        this.landingStats = landingStats;
     }
 
     private UUID currentUserId() {
@@ -161,8 +165,12 @@ public class WebController {
     // Auth & landing
 
     @GetMapping("/")
-    public String home() {
-        return currentUserId() == null ? "home" : "redirect:/dashboard";
+    public String home(Model model) {
+        if (currentUserId() != null) return "redirect:/dashboard";
+        var stats = landingStats.current();
+        model.addAttribute("statActiveUsers", stats.activeUsers());
+        model.addAttribute("statOffers", stats.offeredSkills());
+        return "home";
     }
 
     @GetMapping("/index.html")
@@ -688,7 +696,10 @@ public class WebController {
 
     @PostMapping("/profile/edit")
     public String updateProfile(@Valid @ModelAttribute("profileUpdateDto") ProfileUpdateDto dto,
-                                BindingResult errors, Model model) {
+                                BindingResult errors,
+                                @RequestParam(value = "avatarFile", required = false) MultipartFile avatarFile,
+                                @RequestParam(value = "bannerFile", required = false) MultipartFile bannerFile,
+                                Model model, RedirectAttributes ra) {
         UUID uid = CurrentUser.id();
         if (dto.getFullName() == null || dto.getFullName().isBlank() || dto.getFullName().trim().length() > 120) {
             errors.rejectValue("fullName", "invalid", "Nama wajib diisi, maksimal 120 karakter.");
@@ -699,36 +710,20 @@ public class WebController {
         if (errors.hasErrors()) return "profile/edit";
         try {
             userService.updateProfile(uid, uid, dto.getFullName(), dto.getBio(), dto.getCampus());
-            return "redirect:/profile?updated";
         } catch (ValidationException | ForbiddenException | NotFoundException | UnauthorizedException
                  | jakarta.validation.ValidationException e) {
             model.addAttribute("error", "Profil belum dapat disimpan. Periksa data profil dan coba kembali.");
             return "profile/edit";
         }
-    }
-
-    @PostMapping("/profile/avatar")
-    public String uploadProfileAvatar(@RequestParam("avatarFile") MultipartFile file,
-                                      RedirectAttributes ra) {
         try {
-            profileMedia.uploadAvatar(CurrentUser.id(), file);
-            ra.addFlashAttribute("success", "Foto profil berhasil diperbarui.");
+            if (avatarFile != null && !avatarFile.isEmpty()) profileMedia.uploadAvatar(uid, avatarFile);
+            if (bannerFile != null && !bannerFile.isEmpty()) profileMedia.uploadBanner(uid, bannerFile);
         } catch (ValidationException e) {
-            ra.addFlashAttribute("error", e.getMessage());
+            ra.addFlashAttribute("error", "Profil tersimpan, tetapi foto belum bisa diganti: " + e.getMessage());
+            return "redirect:/profile/edit";
         }
-        return "redirect:/profile/edit";
-    }
-
-    @PostMapping("/profile/banner")
-    public String uploadProfileBanner(@RequestParam("bannerFile") MultipartFile file,
-                                      RedirectAttributes ra) {
-        try {
-            profileMedia.uploadBanner(CurrentUser.id(), file);
-            ra.addFlashAttribute("success", "Foto sampul berhasil diperbarui.");
-        } catch (ValidationException e) {
-            ra.addFlashAttribute("error", e.getMessage());
-        }
-        return "redirect:/profile/edit";
+        ra.addFlashAttribute("success", "Profil dan foto berhasil disimpan.");
+        return "redirect:/profile";
     }
 
     // Student reports use the existing API request and AdminService.createReport contract.

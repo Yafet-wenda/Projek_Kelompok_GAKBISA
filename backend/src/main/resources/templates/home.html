@@ -47,42 +47,24 @@
         </div>
 
         <div class="landing-visual">
-            <div class="match-preview" aria-label="Contoh kartu kecocokan partner">
-                <div class="match-preview__head">
-                    <div class="person">
-                        <span class="avatar" aria-hidden="true">RA</span>
-                        <div class="person__body">
-                            <div class="person__name">Rani A.</div>
-                            <div class="person__meta">D4 Teknik Informatika</div>
-                        </div>
-                    </div>
-                    <span class="match-preview__score">93/100</span>
+            <div class="hero-orbit" id="hero-live"
+                 th:data-stats-url="@{/api/public/landing-stats}"
+                 aria-label="Statistik komunitas GAKBISA">
+                <div class="hero-orbit__ring hero-orbit__ring--a" aria-hidden="true"></div>
+                <div class="hero-orbit__ring hero-orbit__ring--b" aria-hidden="true"></div>
+
+                <div class="hero-orbit__pill" role="status" aria-live="polite">
+                    <span class="hero-orbit__dot" aria-hidden="true"></span>
+                    <span><b id="stat-active-users"
+                              th:text="${#numbers.formatInteger(statActiveUsers, 1, 'POINT')}">0</b>
+                        mahasiswa aktif</span>
+                    <span class="hero-orbit__sep" aria-hidden="true"></span>
+                    <span><b id="stat-offers"
+                              th:text="${#numbers.formatInteger(statOffers, 1, 'POINT')}">0</b>
+                        keahlian ditawarkan</span>
                 </div>
 
-                <div class="skill-pair">
-                    <div class="skill-pair__side">
-                        <small>Kamu pelajari</small>
-                        <strong>UI/UX</strong>
-                    </div>
-                    <span class="skill-pair__arrow">
-                        <th:block th:replace="~{fragments/icons :: icon('swap')}"></th:block>
-                    </span>
-                    <div class="skill-pair__side skill-pair__side--right">
-                        <small>Kamu ajarkan</small>
-                        <strong>Java</strong>
-                    </div>
-                </div>
-
-                <div class="reason-chips">
-                    <span class="reason-chip">Menawarkan UI/UX</span>
-                    <span class="reason-chip">Dua arah</span>
-                    <span class="reason-chip">Level sesuai</span>
-                </div>
-
-                <div class="match-preview__actions">
-                    <a th:href="@{/register}" class="btn btn--dark btn--sm">Ajukan barter</a>
-                    <a th:href="@{/register}" class="btn btn--line btn--sm">Lihat profil</a>
-                </div>
+                <div id="hero-sparks" aria-hidden="true"></div>
             </div>
         </div>
         </div>
@@ -239,5 +221,6 @@
 </main>
 
 <footer th:replace="~{fragments/footer :: footer}"></footer>
+<script th:src="@{/js/landing-stats.js}" defer></script>
 </body>
 </html>

@@ -42,6 +42,7 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
 
     private static boolean isPublicEndpoint(String path) {
         return "/api/health".equals(path)
+            || "/api/public/landing-stats".equals(path)
             || "/api/skills".equals(path)
             || "/api/categories".equals(path)
             || "/api/portfolios".equals(path)

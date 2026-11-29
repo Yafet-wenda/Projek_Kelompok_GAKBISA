@@ -108,6 +108,40 @@ document.addEventListener('DOMContentLoaded', function () {
     });
   }
 
+  // Preview foto profil/sampul sebelum disimpan; ukuran dan tipe dicek lebih awal.
+  document.querySelectorAll('input[type="file"][data-preview]').forEach(function (input) {
+    var preview = document.getElementById(input.dataset.preview);
+    var maxMb = Number(input.dataset.maxMb || 0);
+    var previewUrl;
+    if (!preview) return;
+    input.addEventListener('change', function () {
+      input.setCustomValidity('');
+      if (previewUrl) { URL.revokeObjectURL(previewUrl); previewUrl = null; }
+      var file = input.files[0];
+      if (!file) return;
+      if (maxMb && file.size > maxMb * 1024 * 1024) {
+        input.setCustomValidity('Ukuran foto maksimal ' + maxMb + ' MB.');
+        input.reportValidity();
+        return;
+      }
+      var knownType = /^image\/(jpeg|png|webp)$/.test(file.type);
+      var unknownTypeWithImageName = !file.type && /\.(jpe?g|png|webp)$/i.test(file.name);
+      if (!knownType && !unknownTypeWithImageName) {
+        input.setCustomValidity('Hanya JPG, PNG, atau WEBP yang bisa dipakai.');
+        input.reportValidity();
+        return;
+      }
+      previewUrl = URL.createObjectURL(file);
+      var image = document.createElement('img');
+      image.src = previewUrl;
+      image.alt = 'Pratinjau foto';
+      preview.replaceChildren(image);
+    });
+    window.addEventListener('pagehide', function () {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+    });
+  });
+
   // Confirm before delete/cancel actions
   document.querySelectorAll('[data-confirm]').forEach(function (btn) {
     btn.addEventListener('click', function (e) {

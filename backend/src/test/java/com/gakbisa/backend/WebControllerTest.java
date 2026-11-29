@@ -31,6 +31,7 @@ import com.gakbisa.backend.security.GakbisaUserDetails;
 import com.gakbisa.backend.service.AdminService;
 import com.gakbisa.backend.service.AuthService;
 import com.gakbisa.backend.service.BarterService;
+import com.gakbisa.backend.service.LandingStatsService;
 import com.gakbisa.backend.service.MatchingService;
 import com.gakbisa.backend.service.NotificationService;
 import com.gakbisa.backend.service.PortfolioService;
@@ -83,6 +84,7 @@ class WebControllerTest {
     private NotificationService notifications;
     private SkillCategoryRepository categories;
     private SkillRepository skills;
+    private LandingStatsService landingStats;
     private WebController controller;
     private User viewer;
 
@@ -109,13 +111,16 @@ class WebControllerTest {
         notifications = mock(NotificationService.class);
         categories = mock(SkillCategoryRepository.class);
         skills = mock(SkillRepository.class);
+        landingStats = mock(LandingStatsService.class);
+        when(landingStats.current()).thenReturn(new LandingStatsService.Stats(9, 3));
         controller = new WebController(auth, users, userRepository, categories, skills,
             mock(MatchingService.class), mock(BarterService.class), barterRepository, portfolios,
             mock(PortfolioRepository.class), sessions, mock(LearningSessionRepository.class),
             notifications, mock(NotificationRepository.class), reviews, admin, validation.getValidator(),
             mock(com.gakbisa.backend.service.ProfileMediaService.class),
             mock(com.gakbisa.backend.security.JwtService.class),
-            mock(com.gakbisa.backend.service.AccountSecurityService.class));
+            mock(com.gakbisa.backend.service.AccountSecurityService.class),
+            landingStats);
         viewer = user("Viewer");
         signIn(viewer);
     }
@@ -162,13 +167,16 @@ class WebControllerTest {
 
     @Test
     void landingAndLoginUseSessionAuthenticationAndAdminDashboardRedirects() {
-        assertThat(controller.home()).isEqualTo("redirect:/dashboard");
+        assertThat(controller.home(new ExtendedModelMap())).isEqualTo("redirect:/dashboard");
         assertThat(controller.login()).isEqualTo("redirect:/dashboard");
         assertThat(controller.index()).isEqualTo("redirect:/");
         viewer.setRole(UserRole.ADMIN);
         assertThat(controller.dashboard(new ExtendedModelMap())).isEqualTo("redirect:/admin/dashboard");
         SecurityContextHolder.clearContext();
-        assertThat(controller.home()).isEqualTo("home");
+        var model = new ExtendedModelMap();
+        assertThat(controller.home(model)).isEqualTo("home");
+        assertThat(model.get("statActiveUsers")).isEqualTo(9L);
+        assertThat(model.get("statOffers")).isEqualTo(3L);
         assertThat(controller.login()).isEqualTo("auth/login");
     }
 
@@ -342,7 +350,7 @@ class WebControllerTest {
         ProfileUpdateDto profile = new ProfileUpdateDto("", "bio", "campus");
         var profileErrors = new BeanPropertyBindingResult(profile, "profileUpdateDto");
         model.addAttribute("profileUpdateDto", profile);
-        assertThat(controller.updateProfile(profile, profileErrors, model)).isEqualTo("profile/edit");
+        assertThat(controller.updateProfile(profile, profileErrors, null, null, model, flash)).isEqualTo("profile/edit");
         assertThat(profileErrors.hasFieldErrors("fullName")).isTrue();
         assertThat(model.get("profileUpdateDto")).isSameAs(profile);
 

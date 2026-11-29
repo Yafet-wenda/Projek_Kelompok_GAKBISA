@@ -33,52 +33,44 @@
                         <span class="kicker">Citra diri</span>
                         <h2>Foto dan sampul profil</h2>
                     </div>
+                    <p class="muted small" style="margin:0;">
+                        Pilih foto baru, lalu simpan. Foto ikut tersimpan bersama data identitas.
+                    </p>
                 </div>
                 <div class="panel-body">
                     <div class="form-grid">
                         <div>
                             <span class="kicker">Foto profil</span>
                             <div class="person" style="margin:12px 0 16px;">
-                                <span class="avatar avatar--xl">
+                                <span class="avatar avatar--xl" id="avatarPreview">
                                     <img th:if="${viewer.avatarPath != null}" th:src="${viewer.avatarPath}" alt="Foto profil">
                                     <span th:if="${viewer.avatarPath == null}"
                                           th:text="${#strings.toUpperCase(#strings.substring(viewer.fullName,0,1))}">U</span>
                                 </span>
                             </div>
-                            <form th:action="@{/profile/avatar}" method="post" enctype="multipart/form-data">
-                                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
-                                <div class="field">
-                                    <label for="avatarFile">Berkas foto baru</label>
-                                    <input id="avatarFile" type="file" name="avatarFile"
-                                           accept="image/jpeg,image/png,image/webp" required>
-                                    <p class="field__hint">JPG, PNG, atau WEBP. Maksimal 5 MB.</p>
-                                </div>
-                                <button type="submit" class="btn btn--line btn--sm">
-                                    <th:block th:replace="~{fragments/icons :: icon('camera')}"></th:block>
-                                    Ganti foto
-                                </button>
-                            </form>
+                            <div class="field">
+                                <label for="avatarFile">Berkas foto baru</label>
+                                <input id="avatarFile" type="file" name="avatarFile" form="profileForm"
+                                       accept="image/jpeg,image/png,image/webp"
+                                       data-preview="avatarPreview" data-max-mb="5">
+                                <p class="field__hint">JPG, PNG, atau WEBP. Maksimal 5 MB.</p>
+                            </div>
                         </div>
 
                         <div>
                             <span class="kicker">Foto sampul</span>
-                            <div class="profile-cover" style="height:120px;margin:12px 0 16px;border-bottom:1px solid var(--line);">
+                            <div class="profile-cover" id="bannerPreview"
+                                 style="height:120px;margin:12px 0 16px;border-bottom:1px solid var(--line);">
                                 <img th:if="${viewer.bannerPath != null}" th:src="${viewer.bannerPath}" alt="Foto sampul">
                                 <span th:if="${viewer.bannerPath == null}" class="profile-cover__note">Belum ada sampul</span>
                             </div>
-                            <form th:action="@{/profile/banner}" method="post" enctype="multipart/form-data">
-                                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
-                                <div class="field">
-                                    <label for="bannerFile">Berkas sampul baru</label>
-                                    <input id="bannerFile" type="file" name="bannerFile"
-                                           accept="image/jpeg,image/png,image/webp" required>
-                                    <p class="field__hint">JPG, PNG, atau WEBP. Maksimal 10 MB.</p>
-                                </div>
-                                <button type="submit" class="btn btn--line btn--sm">
-                                    <th:block th:replace="~{fragments/icons :: icon('image')}"></th:block>
-                                    Ganti sampul
-                                </button>
-                            </form>
+                            <div class="field">
+                                <label for="bannerFile">Berkas sampul baru</label>
+                                <input id="bannerFile" type="file" name="bannerFile" form="profileForm"
+                                       accept="image/jpeg,image/png,image/webp"
+                                       data-preview="bannerPreview" data-max-mb="10">
+                                <p class="field__hint">JPG, PNG, atau WEBP. Maksimal 10 MB.</p>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -92,7 +84,8 @@
                     </div>
                 </div>
                 <div class="panel-body">
-                    <form th:action="@{/profile/edit}" method="post" th:object="${profileUpdateDto}">
+                    <form id="profileForm" th:action="@{/profile/edit}" method="post"
+                          enctype="multipart/form-data" th:object="${profileUpdateDto}">
                         <div class="form-grid">
                             <div class="field span-2">
                                 <label for="fullName">Nama lengkap <span style="color:var(--red);">*</span></label>

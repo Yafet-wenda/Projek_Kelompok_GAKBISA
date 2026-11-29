@@ -35,6 +35,7 @@ Tampilkan `detail` (atau `message`) ke pengguna.
 | GET | `/api/me` | | Data akun sendiri |
 | PUT 🆕 | `/api/me` | `{fullName, bio, campus}` | Ubah profil sendiri |
 | GET 🔓🆕 | `/api/health` | | `{"status":"ok"}` |
+| GET 🔓 | `/api/public/landing-stats` | | `{"activeUsers":9,"offeredSkills":3}` — angka hero landing, di-polling tiap 15 detik |
 
 ### Katalog, keahlian, matching
 | Method | Path | Keterangan |

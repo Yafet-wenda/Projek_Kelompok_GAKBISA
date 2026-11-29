@@ -54,6 +54,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @TestPropertySource(properties = {"gakbisa.security.jwt-secret=", "gakbisa.storage.base-url=",
     "gakbisa.storage.service-key=", "gakbisa.storage.max-file-size-bytes=52428800",
     "gakbisa.storage.allowed-mime-types=image/jpeg,image/png,image/webp,video/mp4,video/webm,application/pdf",
+    "gakbisa.profile-media.directory=target/profile-media-test",
     "SUPABASE_URL=", "SUPABASE_ANON_KEY=", "SUPABASE_SERVICE_KEY="})
 class WebServingTest {
     @Configuration(proxyBeanMethods = false)
@@ -251,6 +252,33 @@ class WebServingTest {
             .andExpect(status().is3xxRedirection());
         assertEquals(1, userSkills.findByUserId(student.getId()).size());
         mvc.perform(get("/profile/skills").session(session)).andExpect(status().isOk());
+    }
+
+    @Test void profileFormSavesPhotoAndBannerTogetherAndCanReplaceThem() throws Exception {
+        MockHttpSession session = login(student);
+        byte[] png = {(byte) 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0};
+        mvc.perform(multipart("/profile/edit")
+                .file(new MockMultipartFile("avatarFile", "a.png", "image/png", png))
+                .file(new MockMultipartFile("bannerFile", "b.png", "image/png", png))
+                .session(session).with(csrf())
+                .param("fullName", "Nama Foto").param("bio", "Bio").param("campus", "Kampus Uji"))
+            .andExpect(redirectedUrl("/profile"));
+        User saved = users.findById(student.getId()).orElseThrow();
+        assertTrue(saved.getAvatarPath().startsWith("/media/profile/avatar/"));
+        assertTrue(saved.getBannerPath().startsWith("/media/profile/banner/"));
+
+        mvc.perform(multipart("/profile/edit")
+                .file(new MockMultipartFile("avatarFile", "a2.png", "image/png", png))
+                .session(session).with(csrf())
+                .param("fullName", "Nama Foto").param("bio", "Bio").param("campus", "Kampus Uji"))
+            .andExpect(redirectedUrl("/profile"));
+        User replaced = users.findById(student.getId()).orElseThrow();
+        assertTrue(replaced.getAvatarPath().startsWith("/media/profile/avatar/"));
+        assertNotEquals(saved.getAvatarPath(), replaced.getAvatarPath());
+        assertEquals(saved.getBannerPath(), replaced.getBannerPath());
+
+        mvc.perform(get("/profile/edit").session(session)).andExpect(status().isOk())
+            .andExpect(content().string(containsString(replaced.getAvatarPath())));
     }
 
     @Test void suspendedAccountsAndChangedRolesTakeEffectInExistingSessions() throws Exception {

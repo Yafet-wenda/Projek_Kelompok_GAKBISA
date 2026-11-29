@@ -3,6 +3,9 @@ target/
 *.class
 *.log
 
+# Berkas unggahan pengguna (foto profil/sampul)
+uploads/
+
 # Rahasia — jangan pernah di-commit
 .env
 .env.*

@@ -4466,95 +4466,6 @@ body.auth {
   min-height: 460px;
 }
 
-.match-preview {
-  position: absolute;
-  right: -6px;
-  bottom: 20px;
-  width: min(344px, 92%);
-  padding: 16px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: #fff;
-  box-shadow: 0 30px 60px -20px rgba(15, 35, 28, 0.35);
-}
-
-.match-preview__head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.match-preview__score {
-  padding: 4px 7px;
-  border-radius: 6px;
-  background: var(--mint-soft);
-  border: 1px solid #cfe4da;
-  font-family: var(--font-mono);
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--green-deep);
-  white-space: nowrap;
-}
-
-.skill-pair {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  gap: 8px;
-  align-items: center;
-  margin-top: 12px;
-  padding: 10px;
-  border: 1px solid var(--line-soft);
-  border-radius: 10px;
-  background: var(--paper-2);
-}
-
-.skill-pair__side small {
-  display: block;
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--ink-3);
-}
-
-.skill-pair__side strong {
-  display: block;
-  margin-top: 2px;
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--ink);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.skill-pair__side--right {
-  text-align: right;
-}
-
-.skill-pair__arrow {
-  width: 26px;
-  height: 26px;
-  display: grid;
-  place-items: center;
-  border: 1px solid var(--line);
-  border-radius: 50%;
-  background: #fff;
-  color: var(--green);
-}
-
-.skill-pair__arrow .ico {
-  width: 14px;
-  height: 14px;
-}
-
-.match-preview__actions {
-  display: flex;
-  gap: 8px;
-  margin-top: 12px;
-}
-
 .landing-section {
   padding: 52px 28px;
 }
@@ -5218,13 +5129,6 @@ input[type="file"]:focus-visible {
     border-radius: 14px;
   }
 
-  .match-preview {
-    right: 8px;
-    bottom: 12px;
-    width: min(320px, calc(100% - 16px));
-    padding: 12px;
-  }
-
   .landing-section {
     padding: 38px 16px;
   }
@@ -5422,46 +5326,191 @@ body.landing-home .site-nav .btn--dark:hover {
   justify-content: flex-end;
 }
 
-.landing-hero .match-preview {
-  position: static;
-  width: min(360px, 100%);
-  background: rgba(255, 255, 255, 0.44);
-  border-color: rgba(255, 255, 255, 0.5);
-  box-shadow: 0 20px 44px -32px rgba(4, 18, 14, 0.32);
-  backdrop-filter: blur(26px) saturate(1.08);
-  -webkit-backdrop-filter: blur(26px) saturate(1.08);
+/* Orbit "live": cincin berputar mengelilingi angka komunitas dari database. */
+.hero-orbit {
+  position: relative;
+  width: min(420px, 100%);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
 }
 
-.landing-hero .match-preview .person__meta {
-  color: rgba(20, 62, 51, 0.72);
+.hero-orbit__ring {
+  position: absolute;
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  border-radius: 50%;
+  pointer-events: none;
 }
 
-.landing-hero .match-preview .skill-pair__side small {
-  color: rgba(20, 62, 51, 0.7);
+.hero-orbit__ring--a {
+  inset: 3% 7% 11% 5%;
+  transform: rotate(-28deg);
 }
 
-.landing-hero .match-preview .skill-pair {
-  background: rgba(255, 255, 255, 0.34);
-  border-color: rgba(255, 255, 255, 0.5);
+.hero-orbit__ring--b {
+  inset: 13% -2% 3% 17%;
+  border-color: rgba(159, 227, 195, 0.32);
+  transform: rotate(-28deg);
 }
 
-.landing-hero .match-preview .reason-chip {
-  background: rgba(255, 255, 255, 0.28);
-  border-color: rgba(255, 255, 255, 0.42);
+.hero-orbit__ring::after {
+  content: '';
+  position: absolute;
+  top: -4px;
+  left: 50%;
+  width: 8px;
+  height: 8px;
+  margin-left: -4px;
+  border-radius: 50%;
+  background: #ffd484;
+  box-shadow: 0 0 12px 2px rgba(242, 181, 68, 0.7);
 }
 
-.landing-hero .match-preview .match-preview__score {
-  background: rgba(255, 255, 255, 0.42);
-  border-color: rgba(255, 255, 255, 0.5);
+.hero-orbit__ring--b::after {
+  background: #9fe3c3;
+  box-shadow: 0 0 12px 2px rgba(159, 227, 195, 0.55);
 }
 
-.landing-hero .match-preview .avatar {
-  background: rgba(255, 255, 255, 0.38);
+/* Pill kecil ala SIPPER: satu baris, menempel di bawah orbit. */
+.hero-orbit__pill {
+  position: absolute;
+  left: 50%;
+  bottom: 4%;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 18px 9px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  border-radius: 999px;
+  background: rgba(9, 20, 17, 0.42);
+  color: #eaf5ef;
+  font: 600 12.5px var(--font-display);
+  letter-spacing: 0.2px;
+  white-space: nowrap;
+  translate: -50% 0;
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.3);
 }
 
-.landing-hero .match-preview .btn--line {
-  background: rgba(255, 255, 255, 0.26);
-  border-color: rgba(20, 62, 51, 0.24);
+.hero-orbit__pill b {
+  color: #ffd484;
+  font-variant-numeric: tabular-nums;
+  display: inline-block;
+}
+
+.hero-orbit__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+  background: #6fe0a8;
+  animation: hero-orbit-pulse 2.4s ease-out infinite;
+}
+
+.hero-orbit__sep {
+  width: 1px;
+  height: 14px;
+  flex: none;
+  background: rgba(255, 255, 255, 0.32);
+}
+
+.hero-orbit b.bump {
+  animation: hero-orbit-bump 0.5s ease-out;
+}
+
+@keyframes hero-orbit-bump {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.12); }
+  100% { transform: scale(1); }
+}
+
+@keyframes hero-orbit-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(111, 224, 168, 0.55); }
+  70% { box-shadow: 0 0 0 10px rgba(111, 224, 168, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(111, 224, 168, 0); }
+}
+
+@keyframes hero-orbit-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+
+@keyframes hero-orbit-spin-a {
+  from { transform: rotate(-28deg); }
+  to { transform: rotate(332deg); }
+}
+
+@keyframes hero-orbit-spin-b {
+  from { transform: rotate(-28deg); }
+  to { transform: rotate(-388deg); }
+}
+
+#hero-sparks {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.spark {
+  position: absolute;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.9) 0 30%, rgba(255, 255, 255, 0) 70%);
+  opacity: 0;
+  filter: blur(var(--blur, 0px));
+  animation: hero-spark-float linear infinite;
+}
+
+.spark.warm {
+  background: radial-gradient(circle, rgba(255, 212, 132, 0.9) 0 30%, rgba(242, 181, 68, 0) 70%);
+}
+
+.spark.tw {
+  animation-name: hero-spark-twinkle;
+}
+
+@keyframes hero-spark-float {
+  0% { opacity: 0; transform: translate3d(0, 16px, 0) scale(0.55); }
+  20% { opacity: var(--peak, 1); }
+  55% { opacity: calc(var(--peak, 1) * 0.85); }
+  100% { opacity: 0; transform: translate3d(var(--dx, 0px), -62px, 0) scale(1.1); }
+}
+
+@keyframes hero-spark-twinkle {
+  0%, 100% { opacity: 0; transform: scale(0.8); }
+  50% { opacity: var(--peak, 1); transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hero-orbit {
+    translate: var(--px, 0) var(--py, 0);
+    transition: translate 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .hero-orbit__ring--a {
+    animation: hero-orbit-spin-a 34s linear infinite;
+  }
+
+  .hero-orbit__ring--b {
+    animation: hero-orbit-spin-b 46s linear infinite;
+  }
+
+  .hero-orbit__pill {
+    animation: hero-orbit-float 6s ease-in-out infinite;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #hero-sparks {
+    display: none;
+  }
+
+  .hero-orbit__dot,
+  .hero-orbit b.bump {
+    animation: none;
+  }
 }
 
 @media (max-width: 1024px) {
@@ -5476,11 +5525,11 @@ body.landing-home .site-nav .btn--dark:hover {
   }
 
   .landing-hero .landing-visual {
-    justify-content: flex-start;
+    justify-content: center;
   }
 
-  .landing-hero .match-preview {
-    width: min(440px, 100%);
+  .hero-orbit {
+    width: min(380px, 100%);
   }
 }
 
@@ -5501,8 +5550,24 @@ body.landing-home .site-nav .btn--dark:hover {
     font-size: 14.5px;
   }
 
-  .landing-hero .match-preview {
-    width: 100%;
+  .hero-orbit {
+    width: min(300px, 100%);
+  }
+
+  /* Cincin yang diputar punya kotak pembungkus lebih lebar; inset dibuat
+     lebih rapat agar tidak melewati tepi layar ponsel. */
+  .hero-orbit__ring--a {
+    inset: 4% 6% 10% 6%;
+  }
+
+  .hero-orbit__ring--b {
+    inset: 12% 4% 4% 14%;
+  }
+
+  .hero-orbit__pill {
+    gap: 8px;
+    padding: 8px 14px 8px 12px;
+    font-size: 11.5px;
   }
 }
 

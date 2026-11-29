@@ -66,7 +66,8 @@ public class SecurityConfig {
                         // Tamu: baca katalog publik (use case aktor Tamu, proposal §5.1). Hanya GET
                         // yang terbuka.
                         .requestMatchers(HttpMethod.GET, "/api/skills", "/api/categories",
-                                "/api/portfolios", "/api/portfolios/*", "/api/users/*")
+                                "/api/portfolios", "/api/portfolios/*", "/api/users/*",
+                                "/api/public/*")
                         .permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated())

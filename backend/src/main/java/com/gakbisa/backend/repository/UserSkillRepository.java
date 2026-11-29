@@ -14,6 +14,8 @@ import java.util.UUID;
 
 public interface UserSkillRepository extends JpaRepository<UserSkill, UUID> {
 
+    long countByType(SkillType type);
+
     @EntityGraph(attributePaths = {"skill", "skill.category"})
     List<UserSkill> findByUserId(UUID userId);
 
