@@ -61,9 +61,9 @@ export default async function page(view) {
           </p>
         </div>
         <div class="d-flex flex-wrap gap-2 pt-2 border-top">
-          <a href="#/matching?keyword=${encodeURIComponent(s.name)}"
+          <a href="${currentUser() ? `#/matching?keyword=${encodeURIComponent(s.name)}` : "#/login"}"
              class="gk-btn gk-btn--sm text-white" style="background:var(--gk-primary);font-size:12px">
-            <i class="bi bi-search me-1"></i>Cari pengajar
+            <i class="bi bi-search me-1"></i>${currentUser() ? "Cari pengajar" : "Masuk untuk cari pengajar"}
           </a>
           ${currentUser() ? `
           <div class="dropdown">

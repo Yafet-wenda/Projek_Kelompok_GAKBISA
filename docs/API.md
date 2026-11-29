@@ -43,7 +43,7 @@ Tampilkan `detail` (atau `message`) ke pengguna.
 |---|---|---|
 | GET 🔓 | `/api/skills?q=&categoryId=&page=0&size=20` | Katalog berhalaman; kata kunci dan kategori dapat dipakai bersama |
 | GET 🔓 | `/api/categories` | Daftar kategori |
-| GET 🔓 | `/api/users/{id}` | Profil publik: identitas, reputasi, `completedSessionCount`, dan `offers[]` |
+| GET 🔓 | `/api/users/{id}` | Profil publik: identitas, reputasi, `strikeCount`, `completedSessionCount`, dan `offers[]`; tanpa email/status akun |
 | GET | `/api/me/skills?type=OFFER\|WANT` | Keahlian milik sendiri |
 | POST | `/api/me/skills` | `{skillId \| skillName, type, level, notes}` |
 | PUT | `/api/me/skills/{id}` | `{level, notes}` — ubah level dan catatan |
@@ -204,7 +204,7 @@ Event room dikirim setelah transaksi database berhasil commit: `CHAT_MESSAGE_CRE
 | GET 🛡 | `/api/admin/chat-reports` | — | Daftar laporan pesan terbuka |
 | POST 🛡 | `/api/admin/chat-reports/{id}/review` | `{dismiss: true\|false}` | Tolak laporan (`DISMISSED`) atau tindak lanjuti (`RESOLVED`) |
 
-Pengingat sesi 24 jam dan 1 jam diproses otomatis oleh backend. Setelah masa toleransi, strike no-show diproses untuk sesi barter dua orang; jika tak ada pihak check-in, kedua pihak mendapat strike dan dapat mengajukan sengketa. Admin dapat menghapus strike pelapor setelah memeriksa sengketa.
+Pengingat sesi 24 jam dan 1 jam diproses otomatis oleh backend. Setelah masa toleransi, strike no-show diproses untuk sesi barter dua orang; jika tak ada pihak check-in, kedua pihak mendapat strike dan dapat mengajukan sengketa. Saat jumlah strike pertama kali mencapai 2, admin aktif menerima notifikasi moderasi. Strike mengurangi komponen reputasi matching dan jumlahnya tampil pada profil publik. Admin dapat meninjau dan menyesuaikan strike dengan catatan melalui endpoint penyesuaian strike atau setelah memeriksa sengketa.
 
 ### Laporan & admin
 | Method | Path | Keterangan |
@@ -213,8 +213,9 @@ Pengingat sesi 24 jam dan 1 jam diproses otomatis oleh backend. Setelah masa tol
 | GET 🛡 | `/api/admin/summary` | Ringkasan |
 | GET 🛡 | `/api/admin/users` | Daftar pengguna |
 | POST 🛡 | `/api/admin/users/{id}/status` | Suspend / aktifkan |
-| GET 🛡 | `/api/admin/reports?status=OPEN` | Antrean moderasi |
+| GET 🛡 | `/api/admin/reports?status=PENDING` | Tanpa status atau `PENDING` menampilkan `OPEN` + `REVIEWING`; `OPEN`, `REVIEWING`, `RESOLVED`, atau `DISMISSED` memfilter satu status |
 | POST 🛡 | `/api/admin/reports/{id}/review` | `{decision, hidePortfolio, suspendUser}` |
+| PATCH 🛡 | `/api/admin/users/{id}/strikes` | `{strikeCount: 0..100, note: 5..500 karakter}`; admin menyesuaikan catatan strike dengan alasan |
 | GET 🛡🆕 | `/api/admin/categories` | Kategori + nama keahlian |
 | POST 🛡 | `/api/admin/categories` · `/api/admin/skills` | Tambah kategori / keahlian |
 

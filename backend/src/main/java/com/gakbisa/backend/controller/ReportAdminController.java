@@ -6,8 +6,13 @@ import com.gakbisa.backend.domain.Report;
 import com.gakbisa.backend.domain.ReportStatus;
 import com.gakbisa.backend.domain.ReportTargetType;
 import com.gakbisa.backend.service.AdminService;
+import com.gakbisa.backend.config.AppExceptions.ValidationException;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
@@ -15,6 +20,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.Locale;
 
 @RestController
 @RequestMapping("/api")
@@ -26,6 +32,9 @@ public class ReportAdminController {
     public record ReviewDecisionRequest(@NotNull ReportStatus decision,
                                         boolean hidePortfolio,
                                         boolean suspendUser) {}
+
+    public record StrikeAdjustmentRequest(@NotNull @Min(0) @Max(100) Integer strikeCount,
+                                          @NotBlank @Size(min = 5, max = 500) String note) {}
 
     private final AdminService admin;
 
@@ -44,8 +53,20 @@ public class ReportAdminController {
     // Berikutnya khusus ADMIN.
     @GetMapping("/admin/reports")
     @PreAuthorize("hasRole('ADMIN')")
-    public List<Map<String, Object>> reports(@RequestParam(defaultValue = "OPEN") ReportStatus status) {
-        return admin.reportsByStatus(status).stream()
+    public List<Map<String, Object>> reports(@RequestParam(required = false) String status) {
+        List<Report> selected;
+        if (status == null || status.isBlank() || "PENDING".equalsIgnoreCase(status.trim())) {
+            selected = admin.pendingReports(500);
+        } else {
+            ReportStatus parsed;
+            try {
+                parsed = ReportStatus.valueOf(status.trim().toUpperCase(Locale.ROOT));
+            } catch (IllegalArgumentException ex) {
+                throw new ValidationException("Status laporan tidak dikenal");
+            }
+            selected = admin.reportsByStatus(parsed);
+        }
+        return selected.stream()
             .map(r -> Map.<String, Object>of(
                 "id", r.getId(), "targetType", r.getTargetType().name(), "targetId", r.getTargetId(),
                 "reason", r.getReason(), "status", r.getStatus().name(), "createdAt", r.getCreatedAt()))
@@ -89,6 +110,13 @@ public class ReportAdminController {
         var u = admin.setAccountStatus(CurrentUser.id(), id,
             com.gakbisa.backend.domain.AccountStatus.valueOf(body.get("status")));
         return Map.of("id", u.getId(), "status", u.getStatus().name());
+    }
+
+    @PatchMapping("/admin/users/{id}/strikes")
+    @PreAuthorize("hasRole('ADMIN')")
+    public Map<String, Object> adjustStrikes(@PathVariable UUID id, @Valid @RequestBody StrikeAdjustmentRequest body) {
+        var user = admin.adjustStrikes(CurrentUser.id(), id, body.strikeCount(), body.note());
+        return Map.of("id", user.getId(), "strikeCount", user.getStrikeCount());
     }
 
     @GetMapping("/admin/summary")

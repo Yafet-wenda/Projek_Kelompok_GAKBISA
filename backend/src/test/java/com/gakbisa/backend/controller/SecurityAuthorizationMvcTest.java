@@ -4,6 +4,7 @@ import com.gakbisa.backend.config.MailProperties;
 import com.gakbisa.backend.security.JsonSecurityErrors;
 import com.gakbisa.backend.security.JwtUserAuthenticationConverter;
 import com.gakbisa.backend.security.SecurityConfig;
+import com.gakbisa.backend.service.AdminService;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -33,13 +34,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class SecurityAuthorizationMvcTest {
     private static AnnotationConfigWebApplicationContext context;
     private static MockMvc mvc;
+    private static AdminService adminService;
 
     @BeforeAll
     static void setup() {
         context = new AnnotationConfigWebApplicationContext();
         context.register(SecurityConfig.class, SecurityTestBeans.class);
         context.refresh();
+        adminService = mock(AdminService.class);
         mvc = MockMvcBuilders.standaloneSetup(new SecurityProbeController(),
+                new ReportAdminController(adminService),
                 new CampusVerificationController(context.getBean(JdbcTemplate.class), "ac.id",
                     new MailProperties("", "GAKBISA <noreply@example.test>", "https://mail.example.test")))
             .addFilters(context.getBean(FilterChainProxy.class))
@@ -89,6 +93,25 @@ class SecurityAuthorizationMvcTest {
                 .contentType("application/json").content("{\"approved\":false}"))
             .andExpect(status().isForbidden());
         verifyNoInteractions(jdbc);
+    }
+
+    @Test
+    void penyesuaianStrikeDitolakUntukRoleStudent() throws Exception {
+        JwtDecoder decoder = context.getBean(JwtDecoder.class);
+        JwtUserAuthenticationConverter converter = context.getBean(JwtUserAuthenticationConverter.class);
+        Jwt jwt = Jwt.withTokenValue("valid-strike-review-token").header("alg", "none")
+            .subject("11111111-1111-4111-8111-111111111111").build();
+        when(decoder.decode("valid-strike-review-token")).thenReturn(jwt);
+        when(converter.convert(any(Jwt.class))).thenReturn(
+            UsernamePasswordAuthenticationToken.authenticated("uji", null,
+                List.of(new SimpleGrantedAuthority("ROLE_STUDENT"))));
+
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                .patch("/api/admin/users/{id}/strikes", UUID.fromString("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"))
+                .header("Authorization", "Bearer valid-strike-review-token")
+                .contentType("application/json").content("{\"strikeCount\":0,\"note\":\"Tinjauan admin yang valid\"}"))
+            .andExpect(status().isForbidden());
+        verifyNoInteractions(adminService);
     }
 
     @Configuration(proxyBeanMethods = false)

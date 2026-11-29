@@ -2,9 +2,9 @@ import { api } from "../api.js";
 import { esc, fmtDate, toast, alertBox, confirmDialog } from "../ui.js";
 
 export default async function page(view) {
-  const [summary, reports, users, categories, disputes, campusRequests, chatReports, feedback] = await Promise.all([
+  const [summary, initialReports, users, categories, disputes, campusRequests, chatReports, feedback] = await Promise.all([
     api("/api/admin/summary").catch(() => ({})),
-    api("/api/admin/reports", { query: { status: "OPEN" } }).catch(() => []),
+    api("/api/admin/reports", { query: { status: "PENDING" } }).catch(() => []),
     api("/api/admin/users").catch(() => []),
     api("/api/admin/categories").catch(() => []),
     api("/api/disputes/admin").catch(() => []),
@@ -13,6 +13,8 @@ export default async function page(view) {
     api("/api/feedback/admin").catch(() => []),
   ]);
 
+  let reports = initialReports;
+  let reportFilter = "PENDING";
   let activeTab = "reports"; // reports | disputes | users | categories | chat
 
   function render() {
@@ -91,57 +93,44 @@ export default async function page(view) {
       <!-- Konten Tab -->
       <div id="tab-content">
         ${activeTab === "reports" ? renderReportsTab() : activeTab === "disputes" ? renderDisputesTab() : activeTab === "verification" ? renderVerificationTab() : activeTab === "chat" ? renderChatReports() : activeTab === "feedback" ? renderFeedback() : activeTab === "users" ? renderUsersTab() : renderCategoriesTab()}
-      </div><dialog id="dlg-resolve-dispute" class="gk-dialog"></dialog>`;
+      </div><dialog id="dlg-resolve-dispute" class="gk-dialog"></dialog><dialog id="dlg-adjust-strike" class="gk-dialog"></dialog>`;
 
     attachEvents();
   }
 
   function renderReportsTab() {
-    if (!reports.length) {
-      return `
-        <div class="gk-card p-4 text-center text-muted">
-          <i class="bi bi-check-circle-fill text-success fs-1 mb-2"></i>
-          <p class="mb-0">Tidak ada laporan terbuka yang perlu ditinjau. Semua tertangani dengan baik!</p>
-        </div>`;
-    }
-    return `
+    const filters = [
+      ["PENDING", "Menunggu (OPEN & REVIEWING)"], ["OPEN", "OPEN"], ["REVIEWING", "REVIEWING"],
+      ["RESOLVED", "RESOLVED"], ["DISMISSED", "DISMISSED"],
+    ];
+    const statusClass = { OPEN: "bg-danger", REVIEWING: "bg-warning text-dark", RESOLVED: "bg-success", DISMISSED: "bg-secondary" };
+    const rows = reports.map((r) => `
+      <tr>
+        <td>
+          <span class="badge ${r.targetType === "USER" ? "bg-primary" : "bg-warning text-dark"} me-1">${esc(r.targetType)}</span>
+          ${r.targetType === "USER" ? `<a href="#/profile/${esc(r.targetId)}" target="_blank" class="small fw-bold">Lihat Profil &rarr;</a>` : `<span class="small font-monospace text-muted">${esc(r.targetId)}</span>`}
+        </td>
+        <td><div class="small fw-medium">${esc(r.reason)}</div></td>
+        <td><span class="badge ${statusClass[r.status] || "bg-secondary"} rounded-pill">${esc(r.status)}</span></td>
+        <td class="text-end">
+          ${["OPEN", "REVIEWING"].includes(r.status) ? `<div class="btn-group btn-group-sm">
+            ${r.status === "OPEN" ? `<button class="btn btn-outline-warning" data-review-report="${esc(r.id)}">Tinjau (REVIEWING)</button>` : ""}
+            <button class="btn btn-outline-secondary" data-dismiss-report="${esc(r.id)}">Abaikan</button>
+            <button class="btn btn-danger" data-action-report="${esc(r.id)}" data-target-type="${esc(r.targetType)}">Tindak &amp; Tangguhkan</button>
+          </div>` : `<span class="small text-muted">Tidak ada tindakan lanjutan</span>`}
+        </td>
+      </tr>`).join("");
+    const reportContent = reports.length ? `
       <div class="table-responsive">
         <table class="table table-hover align-middle gk-card">
-          <thead class="table-light">
-            <tr>
-              <th>Target</th>
-              <th>Alasan Pelaporan</th>
-              <th>Status</th>
-              <th class="text-end">Aksi Moderator</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${reports.map((r) => `
-              <tr>
-                <td>
-                  <span class="badge ${r.targetType === "USER" ? "bg-primary" : "bg-warning text-dark"} me-1">
-                    ${esc(r.targetType)}
-                  </span>
-                  ${r.targetType === "USER" ? `
-                    <a href="#/profile/${esc(r.targetId)}" target="_blank" class="small fw-bold">Lihat Profil &rarr;</a>` : `
-                    <span class="small font-monospace text-muted">${esc(r.targetId)}</span>`}
-                </td>
-                <td><div class="small fw-medium">${esc(r.reason)}</div></td>
-                <td><span class="badge bg-danger rounded-pill">${esc(r.status)}</span></td>
-                <td class="text-end">
-                  <div class="btn-group btn-group-sm">
-                    <button class="btn btn-outline-secondary" data-dismiss-report="${esc(r.id)}">
-                      Abaikan
-                    </button>
-                    <button class="btn btn-danger" data-action-report="${esc(r.id)}" data-target-type="${esc(r.targetType)}">
-                      Tindak &amp; Tangguhkan
-                    </button>
-                  </div>
-                </td>
-              </tr>`).join("")}
-          </tbody>
+          <thead class="table-light"><tr><th>Target</th><th>Alasan Pelaporan</th><th>Status</th><th class="text-end">Aksi Moderator</th></tr></thead>
+          <tbody>${rows}</tbody>
         </table>
-      </div>`;
+      </div>` : `<div class="gk-card p-4 text-center text-muted"><i class="bi bi-check-circle-fill text-success fs-1 mb-2"></i><p class="mb-0">Tidak ada laporan pada filter ini.</p></div>`;
+    return `
+      <div class="d-flex flex-wrap gap-2 mb-3" role="group" aria-label="Filter status laporan">
+        ${filters.map(([value, label]) => `<button type="button" class="btn btn-sm ${reportFilter === value ? "btn-primary" : "btn-outline-secondary"}" data-report-filter="${value}">${label}</button>`).join("")}
+      </div>${reportContent}`;
   }
 
   function renderDisputesTab() {
@@ -209,6 +198,7 @@ export default async function page(view) {
     return `
       <div class="gk-card p-3 mb-3">
         <input type="search" id="user-filter-input" class="form-control" placeholder="Cari nama atau email pengguna…">
+        <label class="form-check mt-3 mb-0"><input type="checkbox" id="user-filter-repeated" class="form-check-input"> <span class="form-check-label">Strike berulang (≥ 2)</span></label>
       </div>
       <div class="table-responsive">
         <table class="table table-hover align-middle gk-card" id="user-table">
@@ -225,8 +215,9 @@ export default async function page(view) {
           <tbody>
             ${users.map((u) => {
       const active = u.status === "ACTIVE";
+      const strikes = Number(u.strikeCount || 0);
       return `
-                <tr data-user-name="${esc((u.fullName || "").toLowerCase())}" data-user-email="${esc((u.email || "").toLowerCase())}">
+                <tr data-user-name="${esc((u.fullName || "").toLowerCase())}" data-user-email="${esc((u.email || "").toLowerCase())}" data-strikes="${strikes}" class="${strikes >= 2 ? "table-warning" : ""}">
                   <td>
                     <div class="fw-bold">${esc(u.fullName)}</div>
                     <a href="#/profile/${esc(u.id)}" class="small text-muted">Lihat profil publik</a>
@@ -239,13 +230,15 @@ export default async function page(view) {
                     </span>
                     ${u.verified ? '<span class="badge bg-info text-dark ms-1">Terverifikasi</span>' : ""}
                   </td>
-                  <td>${esc(u.strikeCount ?? 0)}</td>
+                  <td>${strikes >= 2 ? `<span class="badge bg-warning text-dark">${strikes} · Perlu ditinjau</span>` : esc(strikes)}</td>
                   <td class="text-end">
                     ${u.role !== "ADMIN" ? `
+                      <div class="d-inline-flex flex-wrap justify-content-end gap-1">
+                      <button class="btn btn-sm btn-outline-warning" data-adjust-strikes="${esc(u.id)}" data-user-name="${esc(u.fullName)}" data-strike-count="${strikes}">Tinjau strike</button>
                       <button class="btn btn-sm ${active ? "btn-outline-danger" : "btn-outline-success"}"
                               data-toggle-status="${esc(u.id)}" data-next-status="${active ? "SUSPENDED" : "ACTIVE"}">
                         ${active ? '<i class="bi bi-slash-circle me-1"></i>Tangguhkan' : '<i class="bi bi-check-lg me-1"></i>Aktifkan'}
-                      </button>` : `<span class="small text-muted">—</span>`}
+                      </button></div>` : `<span class="small text-muted">—</span>`}
                   </td>
                 </tr>`;
     }).join("")}
@@ -331,6 +324,30 @@ export default async function page(view) {
       btn.onclick = () => {
         activeTab = btn.dataset.tab;
         render();
+      };
+    });
+    view.querySelectorAll("button[data-report-filter]").forEach((btn) => {
+      btn.onclick = async () => {
+        reportFilter = btn.dataset.reportFilter;
+        try {
+          reports = await api("/api/admin/reports", { query: { status: reportFilter } });
+          render();
+        } catch (e) { showMsg(e.message); }
+      };
+    });
+
+    view.querySelectorAll("button[data-review-report]").forEach((btn) => {
+      btn.onclick = async () => {
+        const id = btn.dataset.reviewReport;
+        try {
+          await api(`/api/admin/reports/${id}/review`, {
+            method: "POST", body: { decision: "REVIEWING", hidePortfolio: false, suspendUser: false },
+          });
+          const item = reports.find((r) => String(r.id) === String(id));
+          if (item) item.status = "REVIEWING";
+          toast("Laporan dipindahkan ke status REVIEWING dan tetap ada dalam antrean.");
+          render();
+        } catch (e) { showMsg(e.message); }
       };
     });
     view.querySelectorAll("[data-chat-review],[data-chat-dismiss]").forEach((btn) => {
@@ -495,17 +512,63 @@ export default async function page(view) {
 
     // User table filter
     const userFilter = $("#user-filter-input");
-    if (userFilter) {
-      userFilter.oninput = (ev) => {
-        const kw = ev.target.value.toLowerCase().trim();
+    const repeatedFilter = $("#user-filter-repeated");
+    if (userFilter || repeatedFilter) {
+      const filterUsers = () => {
+        const kw = (userFilter?.value || "").toLowerCase().trim();
+        const repeatedOnly = Boolean(repeatedFilter?.checked);
         view.querySelectorAll("#user-table tbody tr").forEach((row) => {
-          const match = !kw ||
+          const textMatch = !kw ||
             row.dataset.userName.includes(kw) ||
             row.dataset.userEmail.includes(kw);
-          row.style.display = match ? "" : "none";
+          const strikeMatch = !repeatedOnly || Number(row.dataset.strikes) >= 2;
+          row.style.display = textMatch && strikeMatch ? "" : "none";
         });
       };
+      if (userFilter) userFilter.oninput = filterUsers;
+      if (repeatedFilter) repeatedFilter.onchange = filterUsers;
     }
+
+    const strikeDialog = $("#dlg-adjust-strike");
+    view.querySelectorAll("button[data-adjust-strikes]").forEach((btn) => {
+      btn.onclick = () => {
+        const userId = btn.dataset.adjustStrikes;
+        const userName = btn.dataset.userName;
+        const userStrikeCount = Number(btn.dataset.strikeCount || 0);
+        strikeDialog.innerHTML = `
+          <form id="form-adjust-strike" class="gk-card p-4 d-flex flex-column gap-3">
+            <div class="d-flex justify-content-between align-items-start"><h2 class="h5 fw-bold m-0">Tinjau strike · ${esc(userName)}</h2><button type="button" class="gk-icon-btn" data-close-strike aria-label="Tutup">×</button></div>
+            <div id="strike-dlg-msg"></div>
+            <div><label class="form-label" for="strike-count-input">Jumlah strike</label><input id="strike-count-input" name="strikeCount" type="number" min="0" max="100" value="${userStrikeCount}" class="form-control" required></div>
+            <div><label class="form-label" for="strike-note-input">Catatan peninjauan (5–500 karakter)</label><textarea id="strike-note-input" name="note" class="form-control" minlength="5" maxlength="500" rows="3" required></textarea></div>
+            <div class="d-flex justify-content-end gap-2"><button type="button" class="gk-btn gk-btn--secondary" data-close-strike>Batal</button><button class="gk-btn gk-btn--primary" type="submit">Simpan penyesuaian</button></div>
+          </form>`;
+        strikeDialog.querySelectorAll("[data-close-strike]").forEach((close) => close.addEventListener("click", () => strikeDialog.close()));
+        const form = strikeDialog.querySelector("#form-adjust-strike");
+        form.onsubmit = async (ev) => {
+          ev.preventDefault();
+          if (!form.reportValidity()) return;
+          const formData = new FormData(form);
+          const strikeCount = Number(formData.get("strikeCount"));
+          const note = String(formData.get("note") || "").trim();
+          if (note.length < 5 || note.length > 500) {
+            strikeDialog.querySelector("#strike-dlg-msg").innerHTML = alertBox("Catatan peninjauan harus berisi 5–500 karakter.");
+            return;
+          }
+          if (!await confirmDialog({ title: "Konfirmasi penyesuaian strike", message: `Ubah strike ${userName} dari ${userStrikeCount} menjadi ${strikeCount}?`, confirmText: "Simpan", danger: true })) return;
+          try {
+            const updated = await api(`/api/admin/users/${userId}/strikes`, { method: "PATCH", body: { strikeCount, note } });
+            const user = users.find((item) => String(item.id) === String(userId));
+            if (user) user.strikeCount = updated.strikeCount;
+            strikeDialog.close();
+            toast("Catatan strike berhasil diperbarui.");
+            render();
+          } catch (e) { strikeDialog.querySelector("#strike-dlg-msg").innerHTML = alertBox(e.message); }
+        };
+        strikeDialog.showModal();
+        strikeDialog.querySelector("#strike-count-input").focus();
+      };
+    });
 
     // Add category form
     const catForm = $("#form-add-cat");

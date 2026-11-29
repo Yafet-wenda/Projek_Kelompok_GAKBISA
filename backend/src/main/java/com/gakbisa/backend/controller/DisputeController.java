@@ -3,6 +3,7 @@ package com.gakbisa.backend.controller;
 import com.gakbisa.backend.config.AppExceptions.NotFoundException;
 import com.gakbisa.backend.config.AppExceptions.ValidationException;
 import com.gakbisa.backend.service.BarterService;
+import com.gakbisa.backend.service.StrikeService;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
@@ -16,7 +17,12 @@ import java.util.UUID;
 public class DisputeController {
     private final JdbcTemplate jdbc;
     private final BarterService barters;
-    public DisputeController(JdbcTemplate jdbc, BarterService barters) { this.jdbc = jdbc; this.barters = barters; }
+    private final StrikeService strikes;
+    public DisputeController(JdbcTemplate jdbc, BarterService barters, StrikeService strikes) {
+        this.jdbc = jdbc;
+        this.barters = barters;
+        this.strikes = strikes;
+    }
 
     @PostMapping
     public Map<String, Object> create(@RequestBody CreateDispute body) {
@@ -49,7 +55,7 @@ public class DisputeController {
         jdbc.update("UPDATE disputes SET status='RESOLVED', resolution=?, resolved_at=now() WHERE id=?", resolution, id);
         UUID reporter = (UUID) parties.getFirst().get("reporter_id");
         UUID partner = (UUID) parties.getFirst().get("partner_id");
-        if (body.addStrikeToPartner()) jdbc.update("UPDATE users SET strike_count=strike_count+1 WHERE id=?", partner);
+        if (body.addStrikeToPartner()) strikes.addStrike(partner);
         if (body.removeStrikeFromReporter()) jdbc.update("UPDATE users SET strike_count=GREATEST(0,strike_count-1) WHERE id=?", reporter);
         return Map.of("id", id, "status", "RESOLVED");
     }

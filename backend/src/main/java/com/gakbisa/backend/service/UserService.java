@@ -153,20 +153,22 @@ public class UserService {
     /** Ringkasan reputasi untuk profil: rating rata-rata, jumlah ulasan yang diterima, jumlah portofolio. */
     @Transactional(readOnly = true)
     public ReputationDto reputation(UUID userId) {
-        require(userId);
+        User user = require(userId);
         Double avg = reviews.averageRatingFor(userId);
         return new ReputationDto(
             avg == null ? null : Math.round(avg * 10) / 10.0,
             reviews.countByRevieweeId(userId),
-            portfolios.countByUserId(userId)
+            portfolios.countByUserId(userId),
+            user.getStrikeCount()
         );
     }
 
-    public record ReputationDto(Double averageRating, long reviewCount, long portfolioCount) {}
+    public record ReputationDto(Double averageRating, long reviewCount, long portfolioCount, int strikeCount) {}
 
     /** Kartu profil untuk katalog publik: identitas + reputasi + apa yang dia ajarkan. */
     public record PublicProfile(UUID id, String fullName, String campus, String studyProgram, String interests, String avatarPath, boolean verified, Double averageRating,
-                                long reviewCount, long portfolioCount, long completedSessionCount, List<String> offers) {}
+                                long reviewCount, long portfolioCount, long completedSessionCount, List<String> offers,
+                                int strikeCount) {}
 
     @Transactional(readOnly = true)
     public PublicProfile publicProfile(UUID userId) {
@@ -184,6 +186,6 @@ public class UserService {
             u.getInterests() == null ? "" : u.getInterests(),
             u.getAvatarPath(),
             u.isVerified(), r.averageRating(), r.reviewCount(), r.portfolioCount(),
-            sessions == null ? 0 : sessions.countCompletedForUser(userId), diajarkan);
+            sessions == null ? 0 : sessions.countCompletedForUser(userId), diajarkan, r.strikeCount());
     }
 }

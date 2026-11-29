@@ -5,6 +5,7 @@ import com.gakbisa.backend.domain.UserRole;
 import com.gakbisa.backend.service.BarterService;
 import com.gakbisa.backend.service.ChatRoomService;
 import com.gakbisa.backend.service.NotificationService;
+import com.gakbisa.backend.service.StrikeService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -41,10 +42,28 @@ class CommunityControllersMvcTest extends ControllerMvcTestSupport {
         JdbcTemplate jdbc = mock(JdbcTemplate.class);
         when(jdbc.queryForObject(contains("INSERT INTO disputes"), eq(UUID.class), eq(BARTER_ID), eq(USER_ID), eq(NEW_ID), eq("Perlu ditinjau"))).thenReturn(NEW_ID);
 
-        mvc(new DisputeController(jdbc, barters)).perform(post("/api/disputes")
+        mvc(new DisputeController(jdbc, barters, mock(StrikeService.class))).perform(post("/api/disputes")
                 .contentType("application/json").content("{\"barterRequestId\":\"" + BARTER_ID + "\",\"reason\":\"Perlu ditinjau\"}"))
             .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(NEW_ID.toString()))
             .andExpect(jsonPath("$.status").value("OPEN"));
+    }
+
+    @Test
+    void keputusanSengketaMeneruskanStrikeKeLayananEskalasi() throws Exception {
+        authenticate(UserRole.ADMIN);
+        UUID disputeId = UUID.fromString("eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee");
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        when(jdbc.queryForList(contains("SELECT reporter_id,partner_id"), eq(disputeId)))
+            .thenReturn(List.of(Map.of("reporter_id", USER_ID, "partner_id", NEW_ID)));
+        StrikeService strikes = mock(StrikeService.class);
+
+        mvc(new DisputeController(jdbc, mock(BarterService.class), strikes))
+            .perform(post("/api/disputes/admin/{id}/resolve", disputeId)
+                .contentType("application/json")
+                .content("{\"resolution\":\"Pelanggaran telah ditinjau\",\"addStrikeToPartner\":true,\"removeStrikeFromReporter\":false}"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("RESOLVED"));
+
+        verify(strikes).addStrike(NEW_ID);
     }
 
     @Test

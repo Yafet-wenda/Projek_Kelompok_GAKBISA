@@ -15,6 +15,7 @@ export default function page(view) {
         ${authField({ label: "Password (8–72 karakter)", name: "password", type: "password", attrs: 'required minlength="8" maxlength="72" autocomplete="new-password"' })}
         <button class="ga-submit">Daftar sekarang <i class="bi bi-arrow-right"></i></button>
         <p class="ga-alt">Sudah punya akun? <a href="#/login">Masuk</a></p>
+        <p class="ga-alt"><a href="#/catalog">Jelajahi katalog publik tanpa masuk</a></p>
       </form>`,
   });
   bindAuthForm(view, async (d) => {

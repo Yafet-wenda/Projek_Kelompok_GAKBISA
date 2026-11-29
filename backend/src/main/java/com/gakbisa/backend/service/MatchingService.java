@@ -158,13 +158,21 @@ public class MatchingService {
 
             // 5) Reputasi (5), pengguna baru netral (3)
             Double avg = reviews.averageRatingFor(other.getId());
+            int reputationPts;
             if (avg == null) {
-                score += 3;
+                reputationPts = 3;
                 reasons.add("Pengguna baru — reputasi belum tersedia");
             } else {
-                score += (int) Math.round(REPUTATION * (avg / 5.0));
+                reputationPts = (int) Math.round(REPUTATION * (avg / 5.0));
                 reasons.add("Reputasi " + String.format("%.1f", avg) + "/5");
             }
+            int strikeCount = Math.max(0, other.getStrikeCount());
+            if (strikeCount > 0) {
+                int strikePenalty = Math.min(Math.min(strikeCount, 3) * 2, REPUTATION);
+                reputationPts = Math.max(0, reputationPts - strikePenalty);
+                reasons.add("Catatan ketidakhadiran (" + strikeCount + " strike) memengaruhi skor reputasi");
+            }
+            score += reputationPts;
 
             result.add(new Candidate(other.getId(), other.getFullName(), other.getCampus(), other.getStudyProgram(),
                 Math.min(score, 100), reasons));

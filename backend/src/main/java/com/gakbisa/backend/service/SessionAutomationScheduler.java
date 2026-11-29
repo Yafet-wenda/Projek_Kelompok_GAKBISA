@@ -15,7 +15,12 @@ import java.util.UUID;
 public class SessionAutomationScheduler {
     private final JdbcTemplate jdbc;
     private final NotificationService notifications;
-    public SessionAutomationScheduler(JdbcTemplate jdbc, NotificationService notifications) { this.jdbc = jdbc; this.notifications = notifications; }
+    private final StrikeService strikes;
+    public SessionAutomationScheduler(JdbcTemplate jdbc, NotificationService notifications, StrikeService strikes) {
+        this.jdbc = jdbc;
+        this.notifications = notifications;
+        this.strikes = strikes;
+    }
 
     @Scheduled(fixedDelay = 60_000)
     @Transactional
@@ -81,7 +86,7 @@ public class SessionAutomationScheduler {
             List<UUID> checkedIn = jdbc.query("SELECT user_id FROM session_attendance WHERE learning_session_id=? AND attended=TRUE", (rs, n) -> (UUID) rs.getObject(1), sessionId);
             if (participants.size() == 2) {
                 for (UUID absent : participants.stream().filter(id -> !checkedIn.contains(id)).toList()) {
-                    jdbc.update("UPDATE users SET strike_count=strike_count+1 WHERE id=?", absent);
+                    strikes.addStrike(absent);
                     String detail = checkedIn.isEmpty()
                         ? "Tidak ada peserta yang mengonfirmasi kehadiran. Strike ditambahkan untuk kedua pihak; ajukan sengketa jika pencatatan keliru."
                         : "Partner mengonfirmasi kehadiran, sementara kamu tidak melakukan check-in. Strike ditambahkan; ajukan sengketa jika pencatatan keliru.";

@@ -26,7 +26,7 @@ import { initGlassSidebar, setActive, sidebarCollapsed } from "./glass-sidebar.j
 route("/login", login, { auth: false, shell: false });
 route("/register", register, { auth: false, shell: false });
 route("/dashboard", dashboard);
-route("/catalog", catalog);
+route("/catalog", catalog, { auth: false });
 route("/barter", barter);
 route("/sessions", sessions);
 route("/sessions/:id", sessionDetail);
@@ -34,7 +34,7 @@ route("/chat", chat);
 route("/chat/:roomId", chat);
 route("/notifications", notifications);
 route("/profile", profile);
-route("/profile/:id", profilePublic);
+route("/profile/:id", profilePublic, { auth: false });
 route("/matching", matching);
 route("/groups", groups);
 route("/learning-needs", learningNeeds);
@@ -124,7 +124,34 @@ function shellHtml() {
   </div>`;
 }
 
+function guestShellHtml() {
+  return `
+    <div class="gk-guest-shell">
+      <header class="gk-guest-header">
+        <a class="gk-guest-brand" href="#/catalog" aria-label="GAKBISA - Katalog skill">GAKBISA.</a>
+        <nav class="gk-guest-nav" aria-label="Navigasi tamu">
+          <a href="#/catalog">Katalog skill</a>
+          <button id="gk-theme-toggle" type="button" class="gk-guest-theme" aria-label="Ganti tema terang/gelap" title="Ganti tema">
+            <i class="bi ${currentTheme() === "dark" ? "bi-sun-fill" : "bi-moon-stars-fill"}" aria-hidden="true"></i>
+          </button>
+          <a class="gk-guest-login" href="#/login">Masuk</a>
+          <a class="gk-guest-register" href="#/register">Daftar</a>
+        </nav>
+      </header>
+      <main id="view" class="gk-guest-main"></main>
+    </div>`;
+}
+
 function mountShell(path) {
+  if (!currentUser()) {
+    stopBadgeFallback();
+    disconnectRealtime();
+    if (!app.querySelector(".gk-guest-shell")) {
+      app.innerHTML = guestShellHtml();
+      document.getElementById("gk-theme-toggle").onclick = toggleTheme;
+    }
+    return document.getElementById("view");
+  }
   let shell = app.querySelector(".gs-shell");
   if (!shell) {
     app.innerHTML = shellHtml();
@@ -169,7 +196,7 @@ function stopBadgeFallback() {
 async function refreshBadge() {
   const badge = document.getElementById("gk-notif-badge");
   const chatBadge = document.getElementById("gk-chat-badge");
-  if (!token.get()) return;
+  if (!currentUser() || !token.get()) return;
   const [notificationCount, chatCount] = await Promise.allSettled([
     badge ? api("/api/notifications/unread-count", { cache: false }) : Promise.resolve(null),
     chatBadge ? api("/api/chat/rooms/unread-count", { cache: false }) : Promise.resolve(null),

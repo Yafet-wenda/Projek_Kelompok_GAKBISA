@@ -9,12 +9,14 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 class AdminServiceTest {
 
     private ReportRepository reports;
+    private UserRepository users;
     private NotificationService notifications;
     private AdminService service;
     private Report report;
@@ -24,7 +26,7 @@ class AdminServiceTest {
     void setup() {
         SkillCategoryRepository categories = mock(SkillCategoryRepository.class);
         SkillRepository skills = mock(SkillRepository.class);
-        UserRepository users = mock(UserRepository.class);
+        users = mock(UserRepository.class);
         reports = mock(ReportRepository.class);
         PortfolioRepository portfolios = mock(PortfolioRepository.class);
         BarterRequestRepository barter = mock(BarterRequestRepository.class);
@@ -62,5 +64,39 @@ class AdminServiceTest {
         assertEquals(ReportStatus.DISMISSED, result.getStatus());
         verify(reports).save(report);
         verify(notifications).push(eq(reporter), eq(NotificationService.TYPE_MODERATION), eq("Laporan ditinjau"), contains("DISMISSED"));
+    }
+
+    @Test
+    void adminDapatMenyesuaikanStrikeDenganCatatan() {
+        UUID adminId = UUID.randomUUID();
+        User admin = new User();
+        admin.setId(adminId);
+        admin.setRole(UserRole.ADMIN);
+        User target = new User();
+        target.setId(report.getTargetId());
+        target.setRole(UserRole.STUDENT);
+        target.setFullName("Terlapor");
+        target.setStrikeCount(2);
+        when(users.findById(adminId)).thenReturn(Optional.of(admin));
+        when(users.findById(target.getId())).thenReturn(Optional.of(target));
+        when(users.save(target)).thenReturn(target);
+
+        User updated = service.adjustStrikes(adminId, target.getId(), 0, "Tinjauan menyatakan catatan keliru");
+
+        assertEquals(0, updated.getStrikeCount());
+        verify(notifications).push(eq(target), eq(NotificationService.TYPE_MODERATION),
+            eq("Catatan strike diperbarui"), contains("menjadi 0"));
+    }
+
+    @Test
+    void mahasiswaTidakDapatMenyesuaikanStrike() {
+        UUID studentId = UUID.randomUUID();
+        User student = new User();
+        student.setId(studentId);
+        student.setRole(UserRole.STUDENT);
+        when(users.findById(studentId)).thenReturn(Optional.of(student));
+
+        assertThrows(com.gakbisa.backend.config.AppExceptions.ForbiddenException.class,
+            () -> service.adjustStrikes(studentId, report.getTargetId(), 0, "Catatan tinjauan valid"));
     }
 }

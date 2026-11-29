@@ -103,6 +103,17 @@ class MatchingServiceTest {
         assertEquals(100, t.score());
     }
 
+    @Test
+    void strikeMengurangiReputasiDanMenambahkanAlasanTransparan() {
+        twoWay.setStrikeCount(1);
+
+        var candidate = service.recommend(me.getId(), 10).stream()
+            .filter(c -> c.userId().equals(twoWay.getId())).findFirst().orElseThrow();
+
+        assertEquals(91, candidate.score());
+        assertTrue(candidate.reasons().contains("Catatan ketidakhadiran (1 strike) memengaruhi skor reputasi"));
+    }
+
     // ---- helper pembuat objek ----
 
     private static User user(String name) {

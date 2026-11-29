@@ -173,6 +173,32 @@ public class AdminService {
         return users.save(target);
     }
 
+    @Transactional
+    public User adjustStrikes(UUID adminId, UUID targetUserId, int strikeCount, String note) {
+        User admin = users.findById(adminId).orElseThrow(() -> new NotFoundException("Admin tidak ditemukan"));
+        if (admin.getRole() != UserRole.ADMIN) {
+            throw new com.gakbisa.backend.config.AppExceptions.ForbiddenException("Akses admin diperlukan");
+        }
+        if (strikeCount < 0 || strikeCount > 100) {
+            throw new ValidationException("Jumlah strike harus berada di antara 0 dan 100");
+        }
+        if (note == null || note.trim().length() < 5 || note.trim().length() > 500) {
+            throw new ValidationException("Catatan penyesuaian wajib diisi (5–500 karakter)");
+        }
+        User target = users.findById(targetUserId)
+            .orElseThrow(() -> new NotFoundException("Pengguna tidak ditemukan"));
+        if (target.getRole() == UserRole.ADMIN) {
+            throw new ValidationException("Jumlah strike akun admin tidak dapat diubah dari panel ini");
+        }
+        int previous = target.getStrikeCount();
+        target.setStrikeCount(strikeCount);
+        User saved = users.save(target);
+        notifications.push(saved, NotificationService.TYPE_MODERATION, "Catatan strike diperbarui",
+            "Jumlah strike diubah dari " + previous + " menjadi " + strikeCount
+                + ". Catatan admin: " + note.trim());
+        return saved;
+    }
+
     // ---- Ringkasan dashboard ----
 
     @Transactional(readOnly = true)

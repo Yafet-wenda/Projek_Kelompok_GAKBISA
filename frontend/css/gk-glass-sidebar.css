@@ -3,6 +3,16 @@
    Muat SETELAH design-system.css (memakai token --gk-*). */
 
 .gs-shell{--gs-w:264px;position:relative;min-height:100vh;background:var(--gk-page-bg);color:var(--gk-ink)}
+.gk-guest-shell{min-height:100vh;background:var(--gk-page-bg);color:var(--gk-ink)}
+.gk-guest-header{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:20px;padding:14px clamp(16px,4vw,56px);border-bottom:1px solid var(--gk-border);background:var(--gk-card-bg);backdrop-filter:blur(16px)}
+.gk-guest-brand{font-size:1.25rem;font-weight:850;letter-spacing:-.04em;color:var(--gk-primary);text-decoration:none}
+.gk-guest-nav{display:flex;align-items:center;gap:clamp(10px,2vw,24px)}
+.gk-guest-nav>a{font-size:.9rem;font-weight:650;color:var(--gk-ink);text-decoration:none}
+.gk-guest-nav>a:hover{color:var(--gk-primary)}
+.gk-guest-theme{width:38px;height:38px;display:grid;place-items:center;border:1px solid var(--gk-border);border-radius:12px;background:var(--gk-card-bg);color:var(--gk-ink)}
+.gk-guest-nav .gk-guest-login{padding:8px 14px;border:1px solid var(--gk-border);border-radius:10px}
+.gk-guest-nav .gk-guest-register{padding:8px 14px;border-radius:10px;background:var(--gk-primary);color:#fff}
+.gk-guest-main{width:min(1240px,100%);margin:0 auto;padding:clamp(18px,3vw,36px) clamp(16px,3vw,32px) 48px}
 .gs-shell.is-collapsed{--gs-w:76px}
 
 /* Blob warna di belakang kaca (tanpa ini blur tidak terlihat) */
@@ -71,6 +81,11 @@
 /* ── MOBILE: bottom nav ── */
 .gs-bottom{display:none}
 @media (max-width:900px){
+  .gk-guest-header{align-items:flex-start;padding:12px 16px}
+  .gk-guest-nav{justify-content:flex-end;flex-wrap:wrap;gap:8px}
+  .gk-guest-nav>a{font-size:.82rem}
+  .gk-guest-nav .gk-guest-login,.gk-guest-nav .gk-guest-register{padding:7px 10px}
+  .gk-guest-main{padding:18px 12px 32px}
   .gs-side,.gs-shell::after{display:none}
   .gs-body{margin-left:0;padding:16px 16px calc(100px + env(safe-area-inset-bottom,0px))}
   .gs-search,.gs-date{display:none}

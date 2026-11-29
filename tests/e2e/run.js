@@ -13,7 +13,10 @@ const user = {
   email: "uji@example.test", campus: "Kampus Uji", studyProgram: "Teknik Informatika",
   role: "STUDENT", verified: false, bio: "",
 };
+const adminUser = { ...user, id: "99999999-9999-4999-8999-999999999999", fullName: "Admin Uji", email: "admin@example.test", role: "ADMIN" };
+const otherUser = { ...user, id: "33333333-3333-4333-8333-333333333333", fullName: "Mahasiswa Strike", email: "strike@example.test", strikeCount: 2 };
 const sessionId = "22222222-2222-4222-8222-222222222222";
+const reportId = "44444444-4444-4444-8444-444444444444";
 
 function exactFile(relative) {
   const parts = relative.replaceAll("\\", "/").split("/").filter(Boolean);
@@ -94,10 +97,15 @@ async function main() {
     const consoleErrors = [];
     const pageErrors = [];
     const localHttpErrors = [];
+    const backendHttpErrors = [];
+    const apiCalls = [];
+    let reviewedReportStatus = "OPEN";
+    let adjustedStrikeCount = 2;
     page.on("console", (message) => { if (message.type() === "error") consoleErrors.push(message.text()); });
     page.on("pageerror", (error) => pageErrors.push(error.message));
     page.on("response", (response) => {
       if (response.url().startsWith(baseUrl) && response.status() >= 400) localHttpErrors.push(`${response.status()} ${response.url()}`);
+      if (response.url().startsWith(backend) && response.status() >= 400) backendHttpErrors.push(`${response.status()} ${response.url()}`);
     });
     page.on("requestfailed", (request) => {
       if (request.url().startsWith(baseUrl)) localHttpErrors.push(`FAILED ${request.url()}`);
@@ -112,6 +120,7 @@ async function main() {
       class TestWebSocket extends EventTarget {
         static CONNECTING = 0; static OPEN = 1; static CLOSING = 2; static CLOSED = 3;
         constructor(url) {
+          window.__wsCount = (window.__wsCount || 0) + 1;
           super(); this.url = url; this.readyState = 0;
           setTimeout(() => { this.readyState = 1; const event = new Event("open"); this.dispatchEvent(event); this.onopen?.(event); }, 0);
         }
@@ -128,8 +137,12 @@ async function main() {
       const request = route.request();
       const url = new URL(request.url());
       const pathname = url.pathname;
+      apiCalls.push({ pathname, method: request.method(), status: url.searchParams.get("status") });
       let body = [];
-      if (pathname === "/api/auth/login" && request.method() === "POST") body = { accessToken: "e2e-token", tokenType: "Bearer", expiresIn: 3600, user };
+      if (pathname === "/api/auth/login" && request.method() === "POST") {
+        const loginBody = request.postDataJSON();
+        body = { accessToken: "e2e-token", tokenType: "Bearer", expiresIn: 3600, user: loginBody.email === adminUser.email ? adminUser : user };
+      }
       else if (pathname === "/api/me") body = user;
       else if (pathname === "/api/dashboard") body = { pendingBarters: 0, activeSessions: 0, unreadNotifications: 0, topMatches: [], recentNotifications: [] };
       else if (pathname === "/api/skills") body = { content: [], totalPages: 0, totalElements: 0, number: 0 };
@@ -141,6 +154,22 @@ async function main() {
         multipartUpload: { configured: true, maxFileSizeBytes: 10485760, status: "ALIGNED" },
       };
       else if (pathname === "/api/notifications/unread-count" || pathname === "/api/chat/rooms/unread-count") body = { count: 0 };
+      else if (pathname === "/api/admin/summary") body = { users: 2, students: 1, portfolios: 0, barterRequests: 0, sessionsCompleted: 0, openReports: 1 };
+      else if (pathname === "/api/admin/reports" && request.method() === "GET") {
+        const status = url.searchParams.get("status");
+        const report = { id: reportId, targetType: "USER", targetId: otherUser.id, reason: "Perlu ditinjau", status: reviewedReportStatus, createdAt: "2026-11-29T00:00:00Z" };
+        body = !status || status === "PENDING" ? (["OPEN", "REVIEWING"].includes(reviewedReportStatus) ? [report] : []) : (reviewedReportStatus === status ? [report] : []);
+      }
+      else if (pathname === `/api/admin/reports/${reportId}/review` && request.method() === "POST") {
+        reviewedReportStatus = request.postDataJSON().decision;
+        body = { id: reportId, status: reviewedReportStatus };
+      }
+      else if (pathname === "/api/admin/users") body = [adminUser, { ...otherUser, strikeCount: adjustedStrikeCount }];
+      else if (pathname === `/api/admin/users/${otherUser.id}/strikes` && request.method() === "PATCH") {
+        adjustedStrikeCount = request.postDataJSON().strikeCount;
+        body = { id: otherUser.id, strikeCount: adjustedStrikeCount };
+      }
+      else if (pathname === "/api/admin/categories") body = [];
       else if (pathname === `/api/sessions/${sessionId}`) body = {
         id: sessionId, requesterId: user.id, targetUserId: "33333333-3333-4333-8333-333333333333",
         status: "SCHEDULED", scheduledAt: "2026-12-01T10:00:00Z", durationMinutes: 60, barterRequestId: null,
@@ -164,6 +193,28 @@ async function main() {
     assert.ok(desktop.ga.height >= 1080 && desktop.ga.top === 0, JSON.stringify(desktop));
     assert.ok(desktop.width[0] <= desktop.width[1], JSON.stringify(desktop.width));
     assert.ok(Math.abs(desktop.hero.top - desktop.side.top) <= 1 && Math.abs(desktop.hero.bottom - desktop.side.bottom) <= 1, JSON.stringify(desktop));
+
+    // Guest access uses only public catalog/profile endpoints and never opens realtime or private APIs.
+    await page.getByRole("link", { name: "Jelajahi katalog publik tanpa masuk" }).click();
+    await page.getByRole("heading", { name: "Katalog Keahlian" }).waitFor();
+    assert.equal(await page.locator(".gk-guest-shell").count(), 1);
+    assert.equal(await page.locator(".gk-guest-nav a[href='#/catalog']").innerText(), "Katalog skill");
+    const guestTheme = page.locator("#gk-theme-toggle");
+    const guestThemeBefore = await page.locator("html").getAttribute("data-theme");
+    await guestTheme.click();
+    assert.notEqual(await page.locator("html").getAttribute("data-theme"), guestThemeBefore);
+    await guestTheme.click();
+    const publicProfileId = otherUser.id;
+    await page.evaluate((id) => { location.hash = `#/profile/${id}`; }, publicProfileId);
+    await page.locator("#gp-name").waitFor();
+    assert.equal(await page.locator("#btn-report-user").count(), 0);
+    assert.equal(await page.locator("a[href='#/login']").filter({ hasText: "Masuk untuk ajukan barter & chat" }).count(), 1);
+    const guestCalls = apiCalls.map((call) => call.pathname);
+    assert.equal(guestCalls.some((path) => path === "/api/me" || path.startsWith("/api/me/") || path.startsWith("/api/reviews/user/")), false, JSON.stringify(guestCalls));
+    assert.equal(guestCalls.some((path) => path === "/api/notifications/unread-count" || path === "/api/chat/rooms/unread-count"), false, JSON.stringify(guestCalls));
+    assert.equal(await page.evaluate(() => window.__wsCount || 0), 0);
+    await page.locator("a[href='#/login']").filter({ hasText: "Masuk untuk ajukan barter & chat" }).click();
+    await page.getByRole("heading", { name: "Lanjut jadi lebih bisa." }).waitFor();
 
     await page.getByRole("link", { name: "Daftar akun mahasiswa" }).click();
     await page.getByRole("heading", { name: "Daftar akun mahasiswa." }).waitFor();
@@ -256,7 +307,31 @@ async function main() {
     await page.locator("#gk-logout").click();
     await page.getByRole("heading", { name: "Lanjut jadi lebih bisa." }).waitFor();
 
+    // Admin can move an OPEN report into REVIEWING and adjust repeated strikes.
+    await page.locator('input[name="email"]').fill(adminUser.email);
+    await page.locator('input[name="password"]').fill("dummy-password");
+    await page.getByRole("button", { name: /Masuk ke GAKBISA/ }).click();
+    await page.getByRole("heading", { name: `Halo, ${adminUser.fullName}` }).waitFor();
+    await page.locator('.gs-side a[data-href="/admin"]').click();
+    await page.getByRole("heading", { name: /Panel Administrasi/ }).waitFor();
+    await page.getByRole("button", { name: "Tinjau (REVIEWING)" }).click();
+    await page.getByRole("table").getByText("REVIEWING", { exact: true }).waitFor();
+    assert.equal(await page.getByText("Perlu ditinjau", { exact: true }).count(), 1);
+    await page.getByRole("button", { name: "REVIEWING", exact: true }).click();
+    await page.getByRole("table").getByText("REVIEWING", { exact: true }).waitFor();
+    await page.getByRole("button", { name: "Kelola Pengguna" }).click();
+    await page.locator("#user-filter-repeated").check();
+    assert.equal(await page.locator(`#user-table tr[data-user-email='${otherUser.email}']`).isVisible(), true);
+    await page.getByRole("button", { name: "Tinjau strike" }).click();
+    await page.getByLabel("Jumlah strike").fill("0");
+    await page.getByLabel("Catatan peninjauan (5–500 karakter)").fill("Catatan diperiksa dan disesuaikan");
+    await page.getByRole("button", { name: "Simpan penyesuaian" }).click();
+    await page.getByRole("button", { name: "Simpan", exact: true }).click();
+    await page.getByText("Catatan strike berhasil diperbarui.").waitFor();
+    assert.equal(await page.locator(`#user-table tr[data-user-email='${otherUser.email}']`).getAttribute("data-strikes"), "0");
+
     assert.deepEqual(localHttpErrors, [], `Respons aset lokal bermasalah: ${localHttpErrors.join("\n")}`);
+    assert.deepEqual(backendHttpErrors, [], `Respons API bermasalah: ${backendHttpErrors.join("\n")}`);
     assert.deepEqual(pageErrors, [], `pageerror: ${pageErrors.join("\n")}`);
     assert.deepEqual(consoleErrors, [], `console.error: ${consoleErrors.join("\n")}`);
     console.log(JSON.stringify({ status: "PASS", assetReferencesAudited: assetCount, desktop, mobileWidth: mobile.width, shellWidth: shell.width, consoleErrors: consoleErrors.length, pageErrors: pageErrors.length, localHttpErrors: localHttpErrors.length }));

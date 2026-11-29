@@ -15,7 +15,7 @@ export default async function page(view, { id }) {
   const [u, works, revs] = await Promise.all([
     api(`/api/users/${id}`).catch(() => null),
     api(`/api/portfolios/user/${id}`).catch(() => []),
-    api(`/api/reviews/user/${id}`).catch(() => []),
+    me ? api(`/api/reviews/user/${id}`).catch(() => []) : Promise.resolve([]),
   ]);
 
   if (!u) {
@@ -35,8 +35,8 @@ export default async function page(view, { id }) {
 
   view.innerHTML = `
     <div class="mb-3 d-flex justify-content-between align-items-center">
-      <a href="#/matching" class="small text-decoration-none">&larr; Cari partner</a>
-      ${!isMe ? `
+      <a href="${me ? "#/matching" : "#/catalog"}" class="small text-decoration-none">&larr; ${me ? "Cari partner" : "Katalog skill"}</a>
+      ${me && !isMe ? `
         <button class="btn btn-sm btn-outline-danger" id="btn-report-user">
           <i class="bi bi-flag me-1"></i>Laporkan pengguna
         </button>` : ""}
@@ -55,21 +55,24 @@ export default async function page(view, { id }) {
             <a href="#/profile" class="gk-btn gk-btn--sm gk-btn--secondary">
               <i class="bi bi-pencil me-1"></i>Edit profil saya
             </a>` : `
+            ${me ? `
             <button id="btn-start-chat" class="gk-btn gk-btn--sm gk-btn--secondary">
               <i class="bi bi-chat-dots me-1"></i>Kirim pesan
             </button>
             <button id="btn-start-barter" class="gk-btn gk-btn--sm text-white" style="background:var(--gk-primary)">
               <i class="bi bi-arrow-left-right me-1"></i>Ajukan barter keahlian
-            </button>`}
+            </button>` : `<a href="#/login" class="gk-btn gk-btn--sm gk-btn--primary">Masuk untuk ajukan barter &amp; chat</a>`}`}
         </div>
       </div>
       <dl class="gp-stats">
         <div><dt>Rating</dt><dd>${u.averageRating == null ? "-" : Number(u.averageRating).toFixed(1)} ★</dd></div>
-        <div><dt>Ulasan</dt><dd>${esc(u.reviewCount ?? revs.length)}</dd></div>
+        <div><dt>Ulasan</dt><dd>${esc(u.reviewCount ?? 0)}</dd></div>
         <div><dt>Karya</dt><dd>${works.length}</dd></div>
         <div><dt>Sesi selesai</dt><dd>${esc(u.completedSessionCount ?? 0)}</dd></div>
       </dl>
     </section>
+
+    ${Number(u.strikeCount || 0) > 0 ? `<p class="small text-warning-emphasis bg-warning-subtle border border-warning-subtle rounded-3 p-2 mt-3">Catatan ketidakhadiran: ${esc(u.strikeCount)} strike tercatat dan dapat memengaruhi skor reputasi.</p>` : ""}
 
     <!-- Keahlian yang Diajarkan -->
     <section class="gk-card p-4 mb-4">
@@ -95,7 +98,8 @@ export default async function page(view, { id }) {
       <!-- Ulasan Pengguna -->
       <div class="col-lg-5">
         <section class="gk-card p-4 h-100">
-          <h2 class="h6 fw-bold mb-3"><i class="bi bi-star-fill text-warning me-2"></i>Ulasan Partner (${revs.length})</h2>
+          <h2 class="h6 fw-bold mb-3"><i class="bi bi-star-fill text-warning me-2"></i>Ulasan Partner (${esc(u.reviewCount ?? revs.length)})</h2>
+          ${!me ? `<p class="small text-muted">Masuk untuk melihat rincian ulasan. Rating dan jumlah ulasan tetap ditampilkan pada ringkasan publik.</p>` : ""}
           <div class="d-flex flex-column gap-3" style="max-height: 480px; overflow-y: auto;">
             ${revs.length ? revs.map((r) => `
               <div class="p-3 rounded-3" style="background:rgba(127,140,170,0.08);border:1px solid var(--gk-border)">
@@ -105,7 +109,7 @@ export default async function page(view, { id }) {
                 </div>
                 <p class="small mb-0" style="color:var(--gk-ink)">${esc(r.comment || "(Tidak ada catatan ulasan)")}</p>
               </div>`).join("") : `
-              <p class="small text-muted mb-0">Belum ada ulasan dari partner belajar.</p>`}
+              <p class="small text-muted mb-0">${me ? "Belum ada ulasan dari partner belajar." : "Rincian ulasan belum ditampilkan."}</p>`}
           </div>
         </section>
       </div>
@@ -175,11 +179,11 @@ export default async function page(view, { id }) {
         <h3>${esc(p.title)}</h3>
         ${p.description ? `<p>${esc(p.description)}</p>` : ""}
         <small>${esc(p.fileName)} · ${fmtSize(p.fileSize)}</small>
-        <div class="mt-2">
+        ${me ? `<div class="mt-2">
           <button class="btn btn-sm btn-outline-danger" data-report-portfolio="${esc(p.id)}">
             <i class="bi bi-flag me-1"></i>Laporkan karya ini
           </button>
-        </div>
+        </div>` : ""}
       </div>
     </div>`;
     document.addEventListener("keydown", onKey);
@@ -204,7 +208,8 @@ export default async function page(view, { id }) {
     const repBtn = ev.target.closest("button[data-report-portfolio]");
     if (repBtn) {
       closeLb();
-      openReportDialog("PORTFOLIO", repBtn.dataset.reportPortfolio, p?.title || "Karya Portofolio");
+      const portfolio = works.find((item) => String(item.id) === String(repBtn.dataset.reportPortfolio));
+      openReportDialog("PORTFOLIO", repBtn.dataset.reportPortfolio, portfolio?.title || "Karya Portofolio");
     }
   };
 
