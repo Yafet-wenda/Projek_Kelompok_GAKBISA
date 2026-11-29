@@ -1,7 +1,7 @@
 import { api, token } from "./api.js";
 import { loadMe, currentUser, isAdmin, logout } from "./auth.js";
 import { route, match, navigate, currentPath, currentQuery } from "./router.js";
-import { esc, alertBox } from "./ui.js";
+import { esc, alertBox, toast } from "./ui.js";
 
 import login from "./pages/login.js";
 import register from "./pages/register.js";
@@ -17,6 +17,8 @@ import catalog from "./pages/catalog.js";
 import admin from "./pages/admin.js";
 import groups from "./pages/groups.js";
 import learningNeeds from "./pages/learning-needs.js";
+import chat from "./pages/chat.js";
+import { connectRealtime, disconnectRealtime, isConnected, on } from "./realtime.js";
 import { skeletonFor } from "./skeleton.js";
 import { initGlassSidebar, setActive, sidebarCollapsed } from "./glass-sidebar.js";
 
@@ -28,6 +30,8 @@ route("/catalog", catalog);
 route("/barter", barter);
 route("/sessions", sessions);
 route("/sessions/:id", sessionDetail);
+route("/chat", chat);
+route("/chat/:roomId", chat);
 route("/notifications", notifications);
 route("/profile", profile);
 route("/profile/:id", profilePublic);
@@ -50,7 +54,7 @@ function toggleTheme() {
 }
 
 const app = document.getElementById("app");
-let badgeTimer = null;
+let badgeFallbackTimer = null;
 
 const NAV = [
   ["/dashboard", "bi-house", "Beranda"],
@@ -58,6 +62,7 @@ const NAV = [
   ["/matching", "bi-search", "Cari partner"],
   ["/barter", "bi-arrow-left-right", "Barter keahlian"],
   ["/sessions", "bi-calendar-event", "Sesi belajar"],
+  ["/chat", "bi-chat-dots", "Chat"],
   ["/notifications", "bi-bell", "Notifikasi"],
   ["/groups", "bi-people", "Kelompok belajar"],
   ["/learning-needs", "bi-lightbulb", "Kebutuhan belajar"],
@@ -83,6 +88,7 @@ function shellHtml() {
     <a href="#${href}" class="gs-item" data-href="${href}" data-tip="${label}">
       <i class="bi ${icon}" aria-hidden="true"></i><span class="gs-fade">${label}</span>
       ${href === "/notifications" ? '<em id="gk-notif-badge" class="gs-badge" hidden>0</em>' : ""}
+      ${href === "/chat" ? '<em id="gk-chat-badge" class="gs-badge" hidden>0</em>' : ""}
     </a>`).join("");
   const bottom = navItems.map(([href, icon, label]) =>
     `<a href="#${href}" data-href="${href}"><i class="bi ${icon}" aria-hidden="true"></i>${label.split(" ")[0]}</a>`).join("");
@@ -130,10 +136,12 @@ function mountShell(path) {
       const v = new FormData(ev.target).get("keyword").toString().trim();
       navigate("/matching" + (v ? "?keyword=" + encodeURIComponent(v) : ""));
     };
-    document.getElementById("gk-logout").onclick = () => { logout(); navigate("/login"); };
+    document.getElementById("gk-logout").onclick = () => { disconnectRealtime(); logout(); navigate("/login"); };
     refreshBadge();
-    badgeTimer = setInterval(refreshBadge, 45000);
+    window.addEventListener("gk:chat-unread", refreshBadge);
   }
+  connectRealtime();
+  if (!isConnected()) startBadgeFallback();
   setActive(shell, path);
   const cur = allNavItems().find(([h]) => path === h || path.startsWith(h + "/"));
   document.getElementById("gs-crumb").textContent = "Ruang belajar" + (cur ? " / " + cur[2] : "");
@@ -141,14 +149,39 @@ function mountShell(path) {
   return document.getElementById("view");
 }
 
+function setBadge(id, count) {
+  const badge = document.getElementById(id);
+  if (!badge || count == null) return;
+  badge.textContent = id === "gk-chat-badge" && count > 99 ? "99+" : String(count);
+  badge.hidden = count === 0;
+}
+
+function startBadgeFallback() {
+  if (badgeFallbackTimer || !token.get()) return;
+  badgeFallbackTimer = setInterval(refreshBadge, 60_000);
+}
+
+function stopBadgeFallback() {
+  clearInterval(badgeFallbackTimer);
+  badgeFallbackTimer = null;
+}
+
 async function refreshBadge() {
   const badge = document.getElementById("gk-notif-badge");
-  if (!badge || !token.get()) return;
-  try {
-    const { count } = await api("/api/notifications/unread-count");
-    badge.textContent = count;
-    badge.hidden = count === 0;
-  } catch { /* abaikan; 401 ditangani oleh api.js */ }
+  const chatBadge = document.getElementById("gk-chat-badge");
+  if (!token.get()) return;
+  const [notificationCount, chatCount] = await Promise.allSettled([
+    badge ? api("/api/notifications/unread-count", { cache: false }) : Promise.resolve(null),
+    chatBadge ? api("/api/chat/rooms/unread-count", { cache: false }) : Promise.resolve(null),
+  ]);
+  if (badge && notificationCount.status === "fulfilled" && notificationCount.value) {
+    badge.textContent = notificationCount.value.count;
+    badge.hidden = notificationCount.value.count === 0;
+  }
+  if (chatBadge && chatCount.status === "fulfilled" && chatCount.value) {
+    chatBadge.textContent = chatCount.value.count > 99 ? "99+" : chatCount.value.count;
+    chatBadge.hidden = chatCount.value.count === 0;
+  }
 }
 
 async function render() {
@@ -163,7 +196,7 @@ async function render() {
   if (r.shell) {
     view = mountShell(path);
   } else {
-    clearInterval(badgeTimer);
+    stopBadgeFallback();
     app.innerHTML = '<div id="view"></div>';
     view = document.getElementById("view");
   }
@@ -179,7 +212,38 @@ async function render() {
 }
 
 window.addEventListener("hashchange", render);
-window.addEventListener("gk:unauthorized", () => navigate("/login"));
+on("NOTIFICATION_NEW", (event) => {
+  if (event.unreadCount != null) setBadge("gk-notif-badge", event.unreadCount);
+  const title = event.title || "Notifikasi baru";
+  const body = event.body ? `: ${event.body}` : "";
+  toast(`${title}${body}`, "info");
+  if (event.notificationType === "CHAT") {
+    refreshBadge();
+    window.dispatchEvent(new Event("gk:rooms-sync"));
+  }
+});
+on("NOTIFICATION_READ", (event) => setBadge("gk-notif-badge", event.unreadCount));
+on("NOTIFICATION_UNREAD_COUNT", (event) => setBadge("gk-notif-badge", event.count));
+const syncChatBadges = () => {
+  refreshBadge();
+  window.dispatchEvent(new Event("gk:rooms-sync"));
+};
+on("CHAT_MESSAGE_CREATED", syncChatBadges);
+on("CHAT_MESSAGE_EDITED", syncChatBadges);
+on("CHAT_MESSAGE_DELETED", syncChatBadges);
+on("ROOM_READ", refreshBadge);
+on("CONNECTION", ({ connected }) => {
+  if (connected) {
+    stopBadgeFallback();
+    refreshBadge();
+    window.dispatchEvent(new Event("gk:rooms-sync"));
+  } else startBadgeFallback();
+});
+on("SYNC_REQUIRED", () => {
+  refreshBadge();
+  window.dispatchEvent(new Event("gk:rooms-sync"));
+});
+window.addEventListener("gk:unauthorized", () => { disconnectRealtime(); navigate("/login"); });
 
 await loadMe();
 render();

@@ -1,0 +1,10 @@
+{
+  "name": "gakbisa-browser-e2e",
+  "private": true,
+  "scripts": {
+    "test": "node run.js"
+  },
+  "devDependencies": {
+    "playwright": "^1.62.1"
+  }
+}

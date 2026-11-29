@@ -8,6 +8,17 @@ const KEY = "gk-token";
 const CACHE_TTL_MS = 10_000;
 const cache = new Map(); // url -> { expires, promise }
 
+/** Kosongkan seluruh cache GET, atau hanya endpoint dengan awalan path tertentu. */
+export function invalidateCache(prefix) {
+  if (!prefix) { cache.clear(); return; }
+  const target = new URL(prefix, API_BASE);
+  for (const key of cache.keys()) {
+    const cached = new URL(key);
+    const prefixPath = target.pathname.endsWith("/") ? target.pathname : `${target.pathname}/`;
+    if (cached.origin === target.origin && (cached.pathname === target.pathname || cached.pathname.startsWith(prefixPath))) cache.delete(key);
+  }
+}
+
 export const token = {
   get: () => localStorage.getItem(KEY),
   set: (v) => { cache.clear(); localStorage.setItem(KEY, v); },
@@ -28,11 +39,11 @@ export class ApiError extends Error {
  * api("/api/barter", {method:"POST", body:{..}}) -> JSON
  * api("/api/portfolios", {method:"POST", form})  -> multipart (FormData)
  */
-export async function api(path, { method = "GET", body, query, form } = {}) {
+export async function api(path, { method = "GET", body, query, form, cache: useCache = true } = {}) {
   const url = new URL(API_BASE + path);
   if (query) for (const [k, v] of Object.entries(query)) if (v != null) url.searchParams.set(k, v);
 
-  if (method === "GET" && !form) {
+  if (method === "GET" && !form && useCache) {
     const key = url.toString();
     const hit = cache.get(key);
     if (hit && hit.expires > Date.now()) return structuredClone(await hit.promise);
@@ -45,7 +56,7 @@ export async function api(path, { method = "GET", body, query, form } = {}) {
   try {
     return await request(url, method, body, form);
   } finally {
-    cache.clear(); // data mungkin berubah; ambil ulang pada GET berikutnya
+    invalidateCache(); // data mungkin berubah; ambil ulang pada GET berikutnya
   }
 }
 

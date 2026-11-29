@@ -1095,12 +1095,38 @@ body:not(.fb-dashboard) {
 /* <dialog> asli, bukan .modal Bootstrap yang display-nya none. */
 .gk-dialog {
   width: min(680px, 92vw);
+  max-height: min(90dvh, 760px);
   padding: 0;
   border: 0;
   border-radius: var(--gk-radius-md);
   background: transparent;
+  color: var(--gk-ink);
+  overflow: visible;
 }
 .gk-dialog::backdrop { background: rgba(0, 0, 0, .45); }
+.gk-dialog__panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gk-space-3);
+  max-height: min(90dvh, 760px);
+  overflow-y: auto;
+  padding: var(--gk-space-6);
+  background: var(--gk-card-bg);
+  color: var(--gk-ink);
+  box-shadow: var(--gk-shadow-lg);
+}
+.gk-dialog__title { margin: 0; font-size: var(--gk-text-lg); font-weight: var(--gk-weight-bold); }
+.gk-dialog__message { margin: 0; color: var(--gk-ink-2); white-space: pre-wrap; line-height: var(--gk-leading-normal); }
+.gk-dialog__label { color: var(--gk-ink); font-weight: var(--gk-weight-semibold); }
+.gk-dialog__input {
+  width: 100%; min-height: 112px; padding: var(--gk-space-3);
+  border: 1px solid var(--gk-border-strong); border-radius: var(--gk-radius);
+  background: var(--gk-page-bg); color: var(--gk-ink); font: inherit; resize: vertical;
+}
+.gk-dialog__input:focus { outline: none; border-color: var(--gk-primary); box-shadow: var(--gk-ring); }
+.gk-dialog__hint { color: var(--gk-ink-3); font-size: var(--gk-text-xs); }
+.gk-dialog__error { min-height: 1em; color: var(--gk-danger); font-size: var(--gk-text-sm); }
+.gk-dialog__actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: var(--gk-space-2); margin-top: var(--gk-space-2); }
 
 
 /* ══════════════════════════════════════════════════════════════════════════
@@ -1181,11 +1207,10 @@ body.gk-auth {
   position: absolute;
   inset: 0 0 auto 0;
   height: var(--gk-auth-band);
-  background-image: url('../images/auth-bg.jpg');
+  background-image: linear-gradient(120deg, #1A6BFF, #6f7ee8);
   background-size: cover;
   background-repeat: no-repeat;
-  /* 68% 20% menjatuhkan crop pada kelompok orangnya, bukan dindingnya. */
-  background-position: 68% 20%;
+  background-position: center;
   border-radius: calc(var(--gk-radius-lg) - 1px) calc(var(--gk-radius-lg) - 1px) 0 0;
 }
 
@@ -1410,23 +1435,21 @@ body.gk-auth {
 [data-theme="dark"] .gk-auth__submit { background: #4A5FD1; }
 [data-theme="dark"] .gk-auth__submit:disabled { background: var(--gk-grey-100); }
 
-/* §10.3 — Layar lebar: foto membentang di separuh kanan dan form ditempel
-   langsung ke sisi kirinya yang memang kosong (dinding krem). Tidak ada
-   kartu di sini; di bawah 1280px kartu + ban foto di kepalanya yang dipakai,
+/* §10.3 — Layar lebar memakai latar gradasi lembut di belakang form.
+   Di bawah 1280px kartu dan aksen warna dipakai sebagai pengganti,
    karena di sana tidak ada permukaan selebar 380px yang aman untuk teks.
    Ambangnya 1280 juga: dengan `cover` pada 1024×768, form 380px jatuh tepat
    di wajah orang pertama. */
 @media (min-width: 1280px) {
   .gk-auth__stage {
-    background-image: url('../images/auth-bg.jpg');
+    background-image: radial-gradient(ellipse at 78% 22%, rgba(26, 107, 255, .13), transparent 58%),
+                      linear-gradient(135deg, #f5f7fa, #ffffff);
     background-size: cover;
     background-repeat: no-repeat;
-    background-position: right center;
+    background-position: center;
   }
-  /* Batas antara krem dan foto sudah ada di gambar aslinya, jadi form cukup
-     berhenti sebelum garis itu. 11vw, bukan lebih besar: padding stage 40px
-     ikut dihitung dan tepi tajam foto ada di 50,5% lebarnya, sehingga pada
-     1280×800 batas itu jatuh di 576px sementara isian berhenti di 561px. */
+  /* Form tetap memiliki lebar terbaca pada layar lebar dan tidak menempel
+     ke tepi viewport. */
   .gk-auth__shell,
   .gk-auth__note {
     align-self: flex-start;
@@ -1446,11 +1469,10 @@ body.gk-auth {
     border-color: transparent;
     box-shadow: none;
   }
-  /* Foto terlalu terang untuk kulit gelap: ditutup scrim sewarna page-bg
-     supaya tetap jadi tekstur, bukan poster yang menempel di wajah. */
+  /* Gradasi bertema gelap mempertahankan kontras teks di seluruh lebar. */
   [data-theme="dark"] .gk-auth__stage {
-    background-image: linear-gradient(rgba(11, 15, 25, .82), rgba(11, 15, 25, .82)),
-                      url('../images/auth-bg.jpg');
+    background-image: radial-gradient(ellipse at 78% 22%, rgba(26, 107, 255, .18), transparent 58%),
+                      linear-gradient(135deg, #0b0f19, #151d32);
   }
 }
 

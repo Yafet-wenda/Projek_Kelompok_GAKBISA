@@ -45,6 +45,8 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                 .requestMatchers("/error", "/api/health").permitAll()
+                // WebSocket memakai token JWT pada pesan AUTH pertama, bukan pada query URL.
+                .requestMatchers("/ws/realtime", "/ws/chat").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/register").permitAll()
                 // Tamu: baca katalog publik (use case aktor Tamu, proposal §5.1). Hanya GET yang terbuka.
                 .requestMatchers(HttpMethod.GET, "/api/skills", "/api/categories",
@@ -75,6 +77,7 @@ public class SecurityConfig {
         cfg.setMaxAge(3600L);
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/api/**", cfg);
+        source.registerCorsConfiguration("/ws/**", cfg);
         return source;
     }
 }

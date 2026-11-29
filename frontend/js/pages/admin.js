@@ -1,5 +1,5 @@
 import { api } from "../api.js";
-import { esc, fmtDate, toast, alertBox } from "../ui.js";
+import { esc, fmtDate, toast, alertBox, confirmDialog } from "../ui.js";
 
 export default async function page(view) {
   const [summary, reports, users, categories, disputes, campusRequests, chatReports, feedback] = await Promise.all([
@@ -198,7 +198,7 @@ export default async function page(view) {
 
   function renderChatReports() {
     if (!chatReports.length) return '<div class="gk-card p-4 text-center text-muted">Tidak ada laporan chat terbuka.</div>';
-    return `<div class="table-responsive"><table class="table table-hover align-middle gk-card"><thead><tr><th>Pelapor</th><th>Pengirim pesan</th><th>Alasan</th><th>Waktu</th><th>Tindakan</th></tr></thead><tbody>${chatReports.map(r=>`<tr><td>${esc(r.reporterName)}</td><td>${esc(r.senderName)}</td><td>${esc(r.reason)}</td><td>${fmtDate(r.createdAt)}</td><td><button class="btn btn-sm btn-primary" data-chat-review="${esc(r.id)}">Tandai ditinjau</button> <button class="btn btn-sm btn-outline-secondary" data-chat-dismiss="${esc(r.id)}">Abaikan</button></td></tr>`).join("")}</tbody></table></div>`;
+    return `<div class="table-responsive"><table class="table table-hover align-middle gk-card"><thead><tr><th>Pelapor</th><th>Pengirim pesan</th><th>Alasan</th><th>Waktu</th><th>Tindakan</th></tr></thead><tbody>${chatReports.map(r=>`<tr><td>${esc(r.reporterName)}</td><td>${esc(r.senderName)}</td><td><div>${esc(r.reason)}</div>${r.quotedText ? `<blockquote class="small border-start border-3 ps-2 mt-2 mb-0 text-muted">Kutipan yang disertakan pelapor: ${esc(r.quotedText)}</blockquote>` : ""}</td><td>${fmtDate(r.createdAt)}</td><td><button class="btn btn-sm btn-primary" data-chat-review="${esc(r.id)}">Tandai ditinjau</button> <button class="btn btn-sm btn-outline-secondary" data-chat-dismiss="${esc(r.id)}">Abaikan</button></td></tr>`).join("")}</tbody></table></div>`;
   }
   function renderFeedback() {
     if (!feedback.length) return '<div class="gk-card p-4 text-center text-muted">Belum ada masukan aplikasi.</div>';
@@ -353,7 +353,7 @@ export default async function page(view) {
     view.querySelectorAll("button[data-dismiss-report]").forEach((btn) => {
       btn.onclick = async () => {
         const id = btn.dataset.dismissReport;
-        if (!confirm("Abaikan dan tutup laporan ini?")) return;
+        if (!await confirmDialog({ title: "Abaikan laporan", message: "Abaikan dan tutup laporan ini?", confirmText: "Abaikan", danger: true })) return;
         try {
           await api(`/api/admin/reports/${id}/review`, {
             method: "POST",
@@ -376,7 +376,7 @@ export default async function page(view) {
         const confirmText = targetType === "USER"
           ? "Tindak laporan dan TANGGUHKAN akun pengguna ini?"
           : "Tindak laporan dan SEMBUNYIKAN portofolio ini?";
-        if (!confirm(confirmText)) return;
+        if (!await confirmDialog({ title: "Tindak laporan", message: confirmText, confirmText: "Tindak laporan", danger: true })) return;
         try {
           await api(`/api/admin/reports/${id}/review`, {
             method: "POST",
@@ -407,7 +407,7 @@ export default async function page(view) {
       btn.onclick = async () => {
         const id = btn.dataset.toggleStatus;
         const nextStatus = btn.dataset.nextStatus;
-        if (!confirm(`Ubah status akun pengguna menjadi ${nextStatus}?`)) return;
+        if (!await confirmDialog({ title: "Ubah status akun", message: `Ubah status akun pengguna menjadi ${nextStatus}?`, confirmText: "Ubah status", danger: true })) return;
         try {
           await api(`/api/admin/users/${id}/status`, {
             method: "POST",
@@ -423,7 +423,7 @@ export default async function page(view) {
 
     view.querySelectorAll("button[data-review-campus]").forEach((btn) => btn.onclick = async () => {
       const approved = btn.dataset.approved === "true";
-      if (!confirm(approved ? "Setujui verifikasi email kampus? Pastikan identitas sudah diperiksa." : "Tolak permintaan verifikasi ini?")) return;
+      if (!await confirmDialog({ title: approved ? "Setujui verifikasi" : "Tolak verifikasi", message: approved ? "Setujui verifikasi email kampus? Pastikan identitas sudah diperiksa." : "Tolak permintaan verifikasi ini?", confirmText: approved ? "Setujui" : "Tolak", danger: !approved })) return;
       try { await api(`/api/admin/campus-verifications/${btn.dataset.reviewCampus}/review`, { method: "POST", body: { approved } }); toast(approved ? "Akun terverifikasi" : "Permintaan ditolak"); const i = campusRequests.findIndex((r) => r.id === btn.dataset.reviewCampus); if (i >= 0) campusRequests.splice(i, 1); render(); }
       catch (e) { showMsg(e.message); }
     });

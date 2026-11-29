@@ -34,6 +34,10 @@ public class ChatRoom {
     @Column(name = "direct_key", unique = true, length = 73)
     private String directKey;
 
+    /** Tautan ke kelompok belajar bila room ini merupakan chat kontekstual kelompok. */
+    @Column(name = "study_group_id", columnDefinition = "uuid")
+    private UUID studyGroupId;
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "created_by", nullable = false)
     private User createdBy;

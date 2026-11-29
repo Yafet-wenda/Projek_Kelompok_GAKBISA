@@ -1,6 +1,7 @@
 import { api } from "../api.js";
 import { currentUser } from "../auth.js";
-import { esc, fmtDate, statusBadge, toast, alertBox, toLocalInput } from "../ui.js";
+import { esc, fmtDate, statusBadge, toast, alertBox, toLocalInput, confirmDialog } from "../ui.js";
+import { openContextChatDialog } from "../chat-room-ui.js";
 
 export default async function page(view) {
   const [inbox, outbox] = await Promise.all([api("/api/barter/inbox"), api("/api/barter/outbox")]);
@@ -73,7 +74,7 @@ export default async function page(view) {
     }
     const closeBarterButton = ev.target.closest("button[data-close-barter]");
     if (closeBarterButton) {
-      if (!confirm("Ajukan penutupan barter? Barter selesai setelah partner juga menyetujuinya.")) return;
+      if (!await confirmDialog({ title: "Tutup barter", message: "Ajukan penutupan barter? Barter selesai setelah partner juga menyetujuinya.", confirmText: "Ajukan penutupan", danger: true })) return;
       try {
         const result = await api(`/api/barter/${closeBarterButton.dataset.closeBarter}/close`, { method: "POST" });
         toast(result.status === "COMPLETED" ? "Barter selesai setelah dikonfirmasi kedua pihak" : "Permintaan penutupan dikirim; menunggu konfirmasi partner");
@@ -159,68 +160,7 @@ function openAgreementDialog(view, barter, agreement) {
 }
 
 async function openBarterChat(view, id) {
-  const dlg = document.createElement("dialog");
-  dlg.className = "gk-dialog";
-  dlg.innerHTML = `<section class="gk-card p-3" style="width:min(700px,90vw)">
-    <div class="d-flex justify-content-between"><h2 class="h5 fw-bold">Chat barter</h2><button class="gk-icon-btn" data-close>Tutup</button></div>
-    <div id="bc-err"></div>
-    <div id="bc-messages" class="gk-chat-msgs" style="height:55vh"></div>
-    <form class="d-flex gap-2 mt-2"><input class="form-control" name="message" maxlength="2000" required placeholder="Tulis pesan…"><button class="gk-btn text-white" style="background:var(--gk-primary)">Kirim</button></form>
-  </section>`;
-  view.append(dlg);
-  dlg.showModal();
-  dlg.querySelector("[data-close]").onclick = () => dlg.close();
-  const box = dlg.querySelector("#bc-messages");
-  const err = dlg.querySelector("#bc-err");
-  let timer;
-  const load = async () => {
-    const msgs = await api(`/api/barter/${id}/chat`);
-    box.innerHTML = msgs.map((m) => `
-      <div class="gk-chat-row ${m.isMe ? "gk-chat-row--me" : "gk-chat-row--partner"}">
-        <div class="gk-chat-bubble ${m.isMe ? "gk-chat-bubble--me" : "gk-chat-bubble--partner"}">
-          ${!m.isMe ? `<div class="gk-chat-sender">${esc(m.senderName)}</div>` : ""}
-          <div class="gk-chat-text">${esc(m.content)}</div>
-          <div class="gk-chat-time">${esc(fmtDate(m.createdAt))}</div>
-          <div class="d-flex gap-2 mt-1"><button class="btn btn-link btn-sm p-0" data-chat-action="${m.isMe ? "delete" : "report"}" data-message="${esc(m.id)}">${m.isMe ? "Hapus" : "Laporkan"}</button></div>
-        </div>
-      </div>`).join("") || '<p class="gk-chat-empty">Belum ada pesan.</p>';
-    box.scrollTop = box.scrollHeight;
-  };
-  box.onclick = async (ev) => {
-    const btn = ev.target.closest("[data-chat-action]");
-    if (!btn) return;
-    try {
-      if (btn.dataset.chatAction === "delete") {
-        await api(`/api/barter/${id}/chat/${btn.dataset.message}`, { method: "DELETE" });
-        toast("Pesan dihapus");
-      } else {
-        const reasonInput = prompt("Jelaskan alasan laporan (5–500 karakter)");
-        if (reasonInput === null) return;
-        const reason = reasonInput.trim();
-        if (reason.length < 5 || reason.length > 500) {
-          err.innerHTML = alertBox("Alasan laporan harus 5–500 karakter");
-          return;
-        }
-        await api(`/api/barter/${id}/chat/${btn.dataset.message}/report`, { method: "POST", body: { reason } });
-        toast("Pesan dilaporkan ke admin");
-      }
-      err.innerHTML = "";
-      await load();
-    } catch (e) { err.innerHTML = alertBox(e.message); }
-  };
-  await load().catch((e) => { err.innerHTML = alertBox(e.message); });
-  timer = setInterval(() => load().catch(() => {}), 8000);
-  dlg.addEventListener("close", () => { clearInterval(timer); dlg.remove(); }, { once: true });
-  dlg.querySelector("form").onsubmit = async (ev) => {
-    ev.preventDefault();
-    const input = ev.currentTarget.elements.message;
-    try {
-      await api(`/api/barter/${id}/chat`, { method: "POST", body: { message: input.value } });
-      input.value = "";
-      err.innerHTML = "";
-      await load();
-    } catch (e) { err.innerHTML = alertBox(e.message); }
-  };
+  await openContextChatDialog(view, "BARTER", id, "Chat barter");
 }
 
 function openGoalsDialog(view, barterId) {

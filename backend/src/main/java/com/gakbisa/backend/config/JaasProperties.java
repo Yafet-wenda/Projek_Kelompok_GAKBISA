@@ -20,4 +20,9 @@ public record JaasProperties(String appId, String keyId, String privateKeyFile) 
     private static boolean filled(String s) {
         return s != null && !s.isBlank();
     }
+
+    @Override
+    public String toString() {
+        return "JaasProperties[configured=" + configured() + ", privateKeyPathConfigured=" + filled(privateKeyFile) + "]";
+    }
 }

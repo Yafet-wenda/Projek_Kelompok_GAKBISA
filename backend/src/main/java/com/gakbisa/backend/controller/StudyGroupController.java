@@ -3,6 +3,7 @@ package com.gakbisa.backend.controller;
 import com.gakbisa.backend.config.AppExceptions.ForbiddenException;
 import com.gakbisa.backend.config.AppExceptions.NotFoundException;
 import com.gakbisa.backend.config.AppExceptions.ValidationException;
+import com.gakbisa.backend.service.ChatRoomService;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
@@ -15,7 +16,11 @@ import java.util.UUID;
 @RequestMapping("/api/groups")
 public class StudyGroupController {
     private final JdbcTemplate jdbc;
-    public StudyGroupController(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+    private final ChatRoomService chatRooms;
+    public StudyGroupController(JdbcTemplate jdbc, ChatRoomService chatRooms) {
+        this.jdbc = jdbc;
+        this.chatRooms = chatRooms;
+    }
 
     @GetMapping
     public List<Map<String, Object>> list() {
@@ -54,7 +59,8 @@ public class StudyGroupController {
     }
 
     @PostMapping("/{id}/join")
-    public Map<String, Object> join(@PathVariable UUID id) {
+    @Transactional
+    public Map<String, Object> join(@PathVariable UUID id, @RequestBody(required = false) MembershipChangeBody body) {
         Map<String, Object> group = find(id);
         if (!"ACTIVE".equals(group.get("status"))) throw new ValidationException("Kelompok sudah ditutup");
         UUID actor = CurrentUser.id();
@@ -65,15 +71,35 @@ public class StudyGroupController {
         String status = "OPEN".equals(group.get("visibility")) ? "ACTIVE" : "PENDING";
         if (prior == null) jdbc.update("INSERT INTO group_members(group_id,user_id,role,status) VALUES (?,?,'MEMBER',?)", id, actor, status);
         else jdbc.update("UPDATE group_members SET status=?, joined_at=now() WHERE group_id=? AND user_id=?", status, id, actor);
+        if ("ACTIVE".equals(status)) chatRooms.rotateStudyGroupAfterMembershipChange(id, body == null ? null : body.wrappedKeys());
         return Map.of("status", status);
     }
 
     @PostMapping("/{id}/leave")
+    @Transactional
     public Map<String, Object> leave(@PathVariable UUID id) {
         String role = memberRole(id, CurrentUser.id());
         if ("OWNER".equals(role)) throw new ValidationException("Pemilik kelompok tidak dapat keluar. Tutup kelompok atau alihkan kepemilikan terlebih dahulu.");
         jdbc.update("UPDATE group_members SET status='LEFT' WHERE group_id=? AND user_id=?", id, CurrentUser.id());
+        chatRooms.advanceStudyGroupKeyAfterExit(id);
         return Map.of("status", "LEFT");
+    }
+
+    /** Metadata minimum agar anggota yang akan bergabung dapat menyiapkan pembungkusan kunci sebelum perubahan roster. */
+    @GetMapping("/{id}/chat-rotation")
+    public Map<String, Object> chatRotationInfo(@PathVariable UUID id) {
+        Map<String, Object> group = find(id);
+        UUID actor = CurrentUser.id();
+        boolean activeMember = jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM group_members WHERE group_id=? AND user_id=? AND status='ACTIVE')", Boolean.class, id, actor);
+        boolean canJoinOpen = "ACTIVE".equals(group.get("status")) && "OPEN".equals(group.get("visibility"));
+        if (!activeMember && !canJoinOpen) throw new ForbiddenException("Informasi rotasi kunci hanya tersedia untuk anggota atau pendaftar kelompok terbuka");
+        List<UUID> activeMemberIds = jdbc.queryForList("SELECT user_id FROM group_members WHERE group_id=? AND status='ACTIVE' ORDER BY joined_at,user_id", UUID.class, id);
+        List<Map<String, Object>> roomRows = jdbc.queryForList("SELECT id, current_key_version AS \"currentKeyVersion\" FROM chat_rooms WHERE study_group_id=?", id);
+        Map<String, Object> result = new java.util.LinkedHashMap<>();
+        result.put("roomId", roomRows.isEmpty() ? null : roomRows.getFirst().get("id"));
+        result.put("currentKeyVersion", roomRows.isEmpty() ? null : roomRows.getFirst().get("currentKeyVersion"));
+        result.put("activeMemberIds", activeMemberIds);
+        return result;
     }
 
     @GetMapping("/{id}/members")
@@ -84,13 +110,15 @@ public class StudyGroupController {
 
     @PostMapping("/{id}/members/{userId}/approve")
     @Transactional
-    public Map<String, Object> approve(@PathVariable UUID id, @PathVariable UUID userId) {
+    public Map<String, Object> approve(@PathVariable UUID id, @PathVariable UUID userId,
+                                      @RequestBody(required = false) MembershipChangeBody body) {
         if (!"OWNER".equals(memberRole(id, CurrentUser.id()))) throw new ForbiddenException("Hanya pemilik kelompok yang dapat menyetujui anggota");
         Map<String, Object> group = find(id);
         int count = jdbc.queryForObject("SELECT count(*) FROM group_members WHERE group_id=? AND status='ACTIVE'", Integer.class, id);
         if (count >= ((Number) group.get("maxMembers")).intValue()) throw new ValidationException("Kelompok sudah penuh");
         int changed = jdbc.update("UPDATE group_members SET status='ACTIVE' WHERE group_id=? AND user_id=? AND status='PENDING'", id, userId);
         if (changed == 0) throw new ValidationException("Tidak ada permintaan bergabung yang menunggu");
+        chatRooms.rotateStudyGroupAfterMembershipChange(id, body == null ? null : body.wrappedKeys());
         return Map.of("status", "ACTIVE");
     }
 
@@ -132,4 +160,5 @@ public class StudyGroupController {
     }
     public record CreateGroup(String name, UUID skillId, String level, int maxMembers, String visibility) {}
     public record TransferBody(UUID newOwnerId) {}
+    public record MembershipChangeBody(List<ChatRoomService.WrappedKeyRequest> wrappedKeys) {}
 }

@@ -14,7 +14,8 @@ import java.util.UUID;
 @Component
 public class SessionAutomationScheduler {
     private final JdbcTemplate jdbc;
-    public SessionAutomationScheduler(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+    private final NotificationService notifications;
+    public SessionAutomationScheduler(JdbcTemplate jdbc, NotificationService notifications) { this.jdbc = jdbc; this.notifications = notifications; }
 
     @Scheduled(fixedDelay = 60_000)
     @Transactional
@@ -32,7 +33,7 @@ public class SessionAutomationScheduler {
         for(Map<String,Object> r:rows) for(String column:List.of("requester_id","target_user_id")) {
             UUID uid=(UUID)r.get(column); UUID bid=(UUID)r.get("id");
             if(jdbc.update("INSERT INTO workflow_reminders(user_id,reference_id,reminder_type) VALUES (?,?,'UNSCHEDULED_BARTER') ON CONFLICT DO NOTHING",uid,bid)>0)
-                jdbc.update("INSERT INTO notifications(user_id,title,body,type) VALUES (?,'Barter belum dijadwalkan','Barter yang diterima sudah lebih dari 24 jam. Buka halaman barter untuk mengatur sesi belajar.','SESSION')",uid);
+                notifications.pushToUserId(uid, "SESSION", "Barter belum dijadwalkan", "Barter yang diterima sudah lebih dari 24 jam. Buka halaman barter untuk mengatur sesi belajar.");
         }
     }
     private void remindReviews(Instant now) {
@@ -41,7 +42,7 @@ public class SessionAutomationScheduler {
             UUID uid=(UUID)r.get(column); UUID sid=(UUID)r.get("id");
             if(jdbc.queryForObject("SELECT count(*) FROM reviews WHERE learning_session_id=? AND reviewer_id=?",Integer.class,sid,uid)>0) continue;
             if(jdbc.update("INSERT INTO workflow_reminders(user_id,reference_id,reminder_type) VALUES (?,?,'SESSION_REVIEW') ON CONFLICT DO NOTHING",uid,sid)>0)
-                jdbc.update("INSERT INTO notifications(user_id,title,body,type) VALUES (?,'Ulasan sesi menunggu','Bagikan pengalamanmu untuk sesi belajar yang telah selesai.','REVIEW')",uid);
+                notifications.pushToUserId(uid, "REVIEW", "Ulasan sesi menunggu", "Bagikan pengalamanmu untuk sesi belajar yang telah selesai.");
         }
     }
 
@@ -64,8 +65,7 @@ public class SessionAutomationScheduler {
             int inserted = jdbc.update("INSERT INTO session_reminders(learning_session_id,user_id,remind_minutes) VALUES (?,?,?) ON CONFLICT DO NOTHING", sessionId, userId, minutes);
             if (inserted > 0) {
                 String when = String.valueOf(row.get("scheduled_at"));
-                jdbc.update("INSERT INTO notifications(user_id,title,body,type) VALUES (?,?,?,'SESSION')",
-                    userId, "Pengingat sesi belajar", "Sesi dimulai sekitar " + minutes + " menit lagi (" + when + ").");
+                notifications.pushToUserId(userId, "SESSION", "Pengingat sesi belajar", "Sesi dimulai sekitar " + minutes + " menit lagi (" + when + ").");
             }
         }
     }
@@ -85,7 +85,7 @@ public class SessionAutomationScheduler {
                     String detail = checkedIn.isEmpty()
                         ? "Tidak ada peserta yang mengonfirmasi kehadiran. Strike ditambahkan untuk kedua pihak; ajukan sengketa jika pencatatan keliru."
                         : "Partner mengonfirmasi kehadiran, sementara kamu tidak melakukan check-in. Strike ditambahkan; ajukan sengketa jika pencatatan keliru.";
-                    jdbc.update("INSERT INTO notifications(user_id,title,body,type) VALUES (?,'Ketidakhadiran dicatat',?,'MODERATION')", absent, detail);
+                    notifications.pushToUserId(absent, "MODERATION", "Ketidakhadiran dicatat", detail);
                 }
             }
             jdbc.update("UPDATE learning_sessions SET no_show_processed=TRUE WHERE id=?", sessionId);

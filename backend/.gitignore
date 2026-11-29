@@ -8,6 +8,9 @@ target/
 .env.*
 !.env.example
 application-local.yml
+keys/
+*.pem
+*.key
 
 # IDE
 .idea/

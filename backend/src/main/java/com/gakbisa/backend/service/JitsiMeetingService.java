@@ -62,6 +62,17 @@ public class JitsiMeetingService {
         this.users = users;
     }
 
+    /** Status konfigurasi aman untuk UI: hanya memeriksa format ID dan dapat tidaknya key dibaca. */
+    public boolean jaasReady() {
+        if (!jaas.configured() || !jaas.appId().trim().startsWith("vpaas-magic-cookie-")) return false;
+        try {
+            privateKey();
+            return true;
+        } catch (GeneralSecurityException | IOException | RuntimeException e) {
+            return false;
+        }
+    }
+
     @Transactional(readOnly = true)
     public MeetingAccess accessFor(UUID actorId, UUID sessionId) {
         LearningSession s = sessions.viewFor(actorId, sessionId); // 403 kalau bukan peserta

@@ -1,8 +1,25 @@
 import { api } from "../api.js";
 import { launchGroupMeeting } from "../meeting.js";
-import { esc, toast, alertBox, toLocalInput } from "../ui.js";
+import { openContextChatDialog } from "../chat-room-ui.js";
+import { currentUser } from "../auth.js";
+import { ensureUserIdentity, prepareRoomKey, rememberRoomKey } from "../chat-crypto.js";
+import { esc, toast, alertBox, toLocalInput, confirmDialog } from "../ui.js";
 
 const levelName = { BEGINNER: "Pemula", INTERMEDIATE: "Menengah", ADVANCED: "Mahir" };
+
+async function prepareGroupRotation(groupId, memberIds) {
+  const info = await api(`/api/groups/${groupId}/chat-rotation`, { cache: false });
+  if (!info.roomId) return null;
+  const userId = currentUser().id;
+  await ensureUserIdentity(userId);
+  const keyVersion = Number(info.currentKeyVersion) + 1;
+  const prepared = await prepareRoomKey(info.roomId, keyVersion, memberIds);
+  return { roomId: info.roomId, keyVersion, ...prepared };
+}
+
+async function savePreparedGroupKey(prepared) {
+  if (prepared) await rememberRoomKey(prepared.roomId, prepared.keyVersion, prepared.key);
+}
 
 export default async function page(view) {
   let groups = [], skills = [];
@@ -73,7 +90,7 @@ export default async function page(view) {
     }
     const closeBtn = ev.target.closest("button[data-action=close]");
     if (closeBtn) {
-      if (!confirm("Tutup kelompok? Sesi terjadwal yang belum dimulai akan dibatalkan.")) return;
+      if (!await confirmDialog({ title: "Tutup kelompok", message: "Tutup kelompok? Sesi terjadwal yang belum dimulai akan dibatalkan.", confirmText: "Tutup kelompok", danger: true })) return;
       try { await api(`/api/groups/${closeBtn.dataset.id}/close`, { method: "POST" }); toast("Kelompok ditutup"); await page(view); }
       catch (e) { view.querySelector("#groups-msg").innerHTML = alertBox(e.message); }
       return;
@@ -85,22 +102,7 @@ export default async function page(view) {
     }
     const chatBtn = ev.target.closest("button[data-action=chat]");
     if (chatBtn) {
-      const groupId = chatBtn.dataset.id;
-      const dlg = document.createElement("dialog"); dlg.className = "gk-dialog";
-      dlg.innerHTML = `<section class="gk-card p-3" style="width:min(700px,90vw)"><div class="d-flex justify-content-between align-items-center"><h2 class="h5 fw-bold">Chat · ${esc(chatBtn.dataset.name)}</h2><button class="gk-icon-btn" data-close>Tutup</button></div><div id="group-chat-messages" class="gk-chat-msgs" style="height:55vh"></div><div id="group-chat-error"></div><form class="d-flex gap-2 mt-2"><input class="form-control" name="message" maxlength="2000" required placeholder="Tulis pesan…"><button class="gk-btn text-white" style="background:var(--gk-primary)">Kirim</button></form></section>`;
-      view.append(dlg); dlg.showModal();
-      const close = () => dlg.close(); dlg.querySelector("[data-close]").onclick = close;
-      const box = dlg.querySelector("#group-chat-messages"); let prev = -1;
-      const load = async () => {
-        try {
-          const messages = await api(`/api/groups/${groupId}/chat`);
-          if (messages.length !== prev) { prev = messages.length; box.innerHTML = messages.map((m) => `<div class="gk-chat-row ${m.isMe ? "gk-chat-row--me" : "gk-chat-row--partner"}"><div class="gk-chat-bubble ${m.isMe ? "gk-chat-bubble--me" : "gk-chat-bubble--partner"}">${!m.isMe ? `<div class="gk-chat-sender">${esc(m.senderName)}</div>` : ""}<div class="gk-chat-text">${esc(m.content)}</div><div class="gk-chat-time">${esc(new Date(m.createdAt).toLocaleString("id-ID"))}</div><button class="btn btn-link btn-sm p-0" data-chat-action="${m.isMe?"delete":"report"}" data-message="${esc(m.id)}">${m.isMe?"Hapus":"Laporkan"}</button></div></div>`).join("") || '<div class="gk-chat-empty">Belum ada pesan.</div>'; box.scrollTop = box.scrollHeight; }
-        } catch (e) { dlg.querySelector("#group-chat-error").innerHTML = alertBox(e.message); }
-      };
-      await load(); const timer = setInterval(load, 8000);
-      box.onclick = async (event) => { const action=event.target.closest("[data-chat-action]"); if(!action)return; try { if(action.dataset.chatAction==="delete") await api(`/api/groups/${groupId}/chat/${action.dataset.message}`,{method:"DELETE"}); else {const reason=prompt("Alasan laporan (minimal 5 karakter)");if(reason===null)return;await api(`/api/groups/${groupId}/chat/${action.dataset.message}/report`,{method:"POST",body:{reason}});} prev=-1;await load();toast("Tindakan pada pesan berhasil"); } catch(e){dlg.querySelector("#group-chat-error").innerHTML=alertBox(e.message);} };
-      dlg.addEventListener("close", () => { clearInterval(timer); dlg.remove(); }, { once: true });
-      dlg.querySelector("form").onsubmit = async (event) => { event.preventDefault(); const input = event.currentTarget.elements.message; try { await api(`/api/groups/${groupId}/chat`, { method: "POST", body: { message: input.value } }); input.value = ""; await load(); } catch (e) { dlg.querySelector("#group-chat-error").innerHTML = alertBox(e.message); } };
+      await openContextChatDialog(view, "GROUP", chatBtn.dataset.id, `Chat · ${chatBtn.dataset.name}`);
       return;
     }
     const memberAction = ev.target.closest("button[data-action=members]");
@@ -114,14 +116,47 @@ export default async function page(view) {
         dlg.querySelector("[data-close]").onclick = () => dlg.close();
         dlg.addEventListener("close", () => dlg.remove(), { once: true });
         dlg.querySelectorAll("[data-approve]").forEach((button) => button.onclick = async () => {
-          try { await api(`/api/groups/${memberAction.dataset.id}/members/${button.dataset.approve}/approve`, { method: "POST" }); toast("Anggota disetujui"); dlg.close(); await page(view); }
+          try {
+            const rotation = await api(`/api/groups/${memberAction.dataset.id}/chat-rotation`, { cache: false });
+            const prepared = rotation.roomId
+              ? await prepareGroupRotation(memberAction.dataset.id, [...rotation.activeMemberIds, button.dataset.approve])
+              : null;
+            await api(`/api/groups/${memberAction.dataset.id}/members/${button.dataset.approve}/approve`, {
+              method: "POST", body: prepared ? { wrappedKeys: prepared.wrappedKeys } : undefined,
+            });
+            await savePreparedGroupKey(prepared);
+            toast("Anggota disetujui" + (prepared ? " dan kunci chat diperbarui" : "")); dlg.close(); await page(view);
+          }
           catch (e) { dlg.querySelector(".gk-card").insertAdjacentHTML("afterbegin", alertBox(e.message)); }
         });
       } catch (e) { view.querySelector("#groups-msg").innerHTML = alertBox(e.message); }
       return;
     }
     const b = ev.target.closest("button[data-action]"); if (!b) return;
-    try { await api(`/api/groups/${b.dataset.id}/${b.dataset.action}`, { method: "POST" }); toast(b.dataset.action === "join" ? "Permintaan bergabung dikirim" : "Kamu keluar dari kelompok"); await page(view); }
+    try {
+      if (b.dataset.action === "join") {
+        const group = groups.find((item) => item.id === b.dataset.id);
+        const me = currentUser().id;
+        await ensureUserIdentity(me);
+        let prepared = null;
+        if (group?.visibility === "OPEN") {
+          const rotation = await api(`/api/groups/${b.dataset.id}/chat-rotation`, { cache: false });
+          if (rotation.roomId) prepared = await prepareGroupRotation(b.dataset.id, [...rotation.activeMemberIds, me]);
+        }
+        const result = await api(`/api/groups/${b.dataset.id}/join`, {
+          method: "POST", body: prepared ? { wrappedKeys: prepared.wrappedKeys } : undefined,
+        });
+        if (result.status === "ACTIVE") await savePreparedGroupKey(prepared);
+        toast(result.status === "PENDING" ? "Permintaan bergabung dikirim" : "Berhasil bergabung dengan kelompok");
+      } else if (b.dataset.action === "leave") {
+        await api(`/api/groups/${b.dataset.id}/leave`, { method: "POST" });
+        toast("Kamu keluar dari kelompok; anggota tersisa akan membuat kunci chat baru");
+      } else {
+        await api(`/api/groups/${b.dataset.id}/${b.dataset.action}`, { method: "POST" });
+        toast("Perubahan kelompok berhasil disimpan");
+      }
+      await page(view);
+    }
     catch (e) { view.querySelector("#groups-msg").innerHTML = alertBox(e.message); }
   };
 }

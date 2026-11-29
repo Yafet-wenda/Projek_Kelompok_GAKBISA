@@ -1,6 +1,7 @@
 package com.gakbisa.backend.controller;
 
 import com.gakbisa.backend.config.AppExceptions.ValidationException;
+import com.gakbisa.backend.config.MailProperties;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,12 +21,12 @@ import java.net.http.*;
 public class CampusVerificationController {
     private final JdbcTemplate jdbc;
     private final List<String> allowedDomains;
-    @Value("${gakbisa.mail.api-key:}") private String mailApiKey;
-    @Value("${gakbisa.mail.from:GAKBISA <onboarding@resend.dev>}") private String mailFrom;
-    @Value("${gakbisa.mail.api-url:https://api.resend.com/emails}") private String mailApiUrl;
+    private final MailProperties mail;
     public CampusVerificationController(JdbcTemplate jdbc,
-        @Value("${gakbisa.verification.allowed-domains:ac.id}") String domains) {
+        @Value("${gakbisa.verification.allowed-domains:ac.id}") String domains,
+        MailProperties mail) {
         this.jdbc = jdbc;
+        this.mail = mail;
         this.allowedDomains = java.util.Arrays.stream(domains.split(",")).map(s -> s.trim()).filter(s -> !s.isBlank()).toList();
     }
 
@@ -38,7 +39,7 @@ public class CampusVerificationController {
         if (allowedDomains.stream().noneMatch(d -> domain.equals(d) || domain.endsWith("." + d))) {
             throw new ValidationException("Gunakan alamat kampus dengan domain yang diizinkan: " + String.join(", ", allowedDomains));
         }
-        if (mailApiKey == null || mailApiKey.isBlank()) throw new ValidationException("Verifikasi email kampus belum aktif. Admin perlu mengonfigurasi layanan email agar kode konfirmasi dapat dikirim.");
+        if (!mail.configured()) throw new ValidationException("Verifikasi email kampus belum aktif. Admin perlu mengonfigurasi layanan email agar kode konfirmasi dapat dikirim.");
         String code=String.format("%06d",new SecureRandom().nextInt(1_000_000));
         String hash=sha256(code);
         jdbc.update("INSERT INTO campus_verification_requests(user_id,campus_email,status,requested_at,reviewed_at,reviewed_by,code_hash,code_expires_at,email_confirmed_at) VALUES (?,?, 'PENDING',now(),NULL,NULL,?,now()+interval '15 minutes',NULL) ON CONFLICT(user_id,campus_email) DO UPDATE SET status='PENDING',requested_at=now(),reviewed_at=NULL,reviewed_by=NULL,code_hash=EXCLUDED.code_hash,code_expires_at=EXCLUDED.code_expires_at,email_confirmed_at=NULL",
@@ -62,8 +63,8 @@ public class CampusVerificationController {
     private String sha256(String text) { try { return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(text.getBytes(java.nio.charset.StandardCharsets.UTF_8))); } catch(Exception e) { throw new IllegalStateException(e); } }
     private void sendCode(String email,String code) {
         try (HttpClient client = HttpClient.newHttpClient()) {
-            String json="{\"from\":\""+mailFrom.replace("\\","\\\\").replace("\"","\\\"")+"\",\"to\":[\""+email+"\"],\"subject\":\"Kode verifikasi kampus GAKBISA\",\"text\":\"Kode verifikasi kamu: "+code+". Kode berlaku 15 menit.\"}";
-            HttpRequest req=HttpRequest.newBuilder(URI.create(mailApiUrl)).header("Authorization","Bearer "+mailApiKey).header("Content-Type","application/json").POST(HttpRequest.BodyPublishers.ofString(json)).build();
+            String json="{\"from\":\""+mail.from().replace("\\","\\\\").replace("\"","\\\"")+"\",\"to\":[\""+email+"\"],\"subject\":\"Kode verifikasi kampus GAKBISA\",\"text\":\"Kode verifikasi kamu: "+code+". Kode berlaku 15 menit.\"}";
+            HttpRequest req=HttpRequest.newBuilder(URI.create(mail.apiUrl())).header("Authorization","Bearer "+mail.apiKey()).header("Content-Type","application/json").POST(HttpRequest.BodyPublishers.ofString(json)).build();
             HttpResponse<Void> res=client.send(req,HttpResponse.BodyHandlers.discarding());
             if(res.statusCode()<200||res.statusCode()>=300) throw new IllegalStateException("mail provider status "+res.statusCode());
         } catch(Exception e) { throw new ValidationException("Kode gagal dikirim. Periksa konfigurasi layanan email lalu coba lagi."); }

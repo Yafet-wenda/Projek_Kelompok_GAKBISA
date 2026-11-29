@@ -1,112 +1,42 @@
-# Fitur Chat E2EE – GAKBISA
+# Chat real-time E2EE GAKBISA
 
-Chat pribadi (1-1) dan grup dengan **enkripsi end-to-end**. Isi pesan dienkripsi di client, server hanya menyimpan ciphertext, sehingga hanya anggota ruang yang bisa membacanya (konsepnya mirip WhatsApp).
+## Status dan arsitektur
 
-> **Status:** baru lapisan model dan database. Belum ada repository, service, controller, maupun kode enkripsi di frontend. Migration dan entity belum dijalankan terhadap PostgreSQL, jadi uji dulu dengan menjalankan aplikasi (`ddl-auto: validate` akan memberi error jika ada kolom yang tidak cocok).
+Modul chat mencakup Inbox `#/chat`, ruang direct/grup, ruang kontekstual barter/sesi/kelompok, REST API, WebSocket native, lampiran terenkripsi, dan key backup. Implementasinya memakai skema Flyway yang sudah ada (`V2`, `V9`, `V12`) ditambah `V16__chat_e2ee_message_marker.sql` untuk membedakan pesan pra-E2EE dan menyimpan kutipan laporan opsional.
 
-## Isi folder
+Browser mengenkripsi isi pesan dan lampiran dengan Web Crypto API. Kunci privat disimpan di IndexedDB; server hanya menyimpan kunci publik, kunci ruang terbungkus, metadata, ciphertext, dan blob terenkripsi. Pesan lama diberi `encrypted=false` dan ditampilkan dengan label pra-E2EE.
 
-```
-chat-module/
-├── README.md
-├── docs/
-│   └── chat-e2ee-design.md          # alur kunci, aturan service, kumpulan query
-└── backend/src/main/
-    ├── resources/db/migration/
-    │   └── V2__chat_e2ee.sql        # 5 tabel baru
-    └── java/com/gakbisa/backend/domain/
-        ├── UserKey.java
-        ├── ChatRoom.java
-        ├── ChatMember.java
-        ├── ChatRoomKey.java
-        ├── ChatMessage.java
-        ├── ChatRoomType.java        # PRIVATE, GROUP
-        ├── ChatMemberRole.java      # OWNER, ADMIN, MEMBER
-        └── ChatMessageType.java     # TEXT, IMAGE, FILE
-```
+## Endpoint utama
 
-## Cara pasang
+Kontrak lengkap ada di [`../API.md`](../API.md). Endpoint utamanya:
 
-1. Salin `V2__chat_e2ee.sql` ke `backend/src/main/resources/db/migration/`.
-2. Salin semua file `.java` ke `backend/src/main/java/com/gakbisa/backend/domain/`.
-3. Jalankan backend. Flyway akan menjalankan V2 otomatis, lalu Hibernate memvalidasi entity terhadap tabel.
+- `/api/chat/keys` untuk mendaftarkan/merotasi kunci ECDH P-256 dan cadangan privat terenkripsi.
+- `/api/chat/rooms` untuk Inbox, direct/group, anggota, kunci ruang, status baca/mute, pesan, laporan, dan lampiran.
+- `/api/chat/rooms/context?type=...&id=...` untuk membuka room barter, sesi, atau kelompok yang sudah ada.
+- `/ws/realtime` untuk event real-time. JWT dikirim sebagai pesan `AUTH` pertama, bukan query URL. `/ws/chat` tetap tersedia sebagai alias kompatibilitas.
 
-Syarat: skema V1 sudah ada (tabel `users` dan ekstensi `pgcrypto`).
+Alur WebSocket: buka `ws(s)://{API_BASE}/ws/realtime`, kirim `AUTH`, tunggu `AUTHENTICATED`, lalu gunakan `SUBSCRIBE_ROOM`/`UNSUBSCRIBE_ROOM` untuk ruang aktif. Event pesan, baca, rotasi kunci, typing, dan notifikasi dikirim ke semua koneksi aktif pengguna/anggota room setelah perubahan tersimpan. Klien melakukan heartbeat, menyambung ulang dengan jeda bertahap, dan hanya beralih ke polling lambat saat socket putus.
 
-## Skema database
+## Alur kunci dan pesan
 
-| Tabel | Fungsi |
-|---|---|
-| `user_keys` | Kunci publik tiap user, plus cadangan kunci privat terenkripsi (opsional). Satu kunci aktif per user. |
-| `chat_rooms` | Ruang chat `PRIVATE` atau `GROUP`. `direct_key` yang unik mencegah ruang pribadi ganda. `current_key_version` naik saat kunci dirotasi. |
-| `chat_members` | Anggota ruang: role, `left_at`, `last_read_at` (untuk hitung belum dibaca), `muted`. |
-| `chat_room_keys` | Kunci ruang (AES-256-GCM) yang dibungkus untuk tiap anggota, per versi kunci. |
-| `chat_messages` | Pesan: `ciphertext`, `iv`, `key_version`, tipe pesan, balasan, waktu edit dan hapus. |
+1. Saat pertama membuka chat, browser membuat pasangan kunci ECDH P-256, menyimpan private key di IndexedDB, lalu mengirim public JWK ke `/api/chat/keys`.
+2. Browser membuat kunci ruang AES-256-GCM acak dan membungkus salinannya untuk tiap anggota menggunakan ephemeral ECDH P-256, HKDF-SHA-256, lalu AES-GCM.
+3. Kunci ruang terbungkus disimpan di `/api/chat/rooms/{roomId}/keys`. Kunci baru dibuat ketika keanggotaan grup berubah.
+4. Pesan dienkripsi dengan AES-256-GCM dan IV acak 12 byte sebelum dikirim. Pesan edit memakai kunci versi ruang terbaru.
+5. Lampiran dienkripsi di browser sebelum diunggah. Metadata nama/jenis file juga berada di ciphertext pesan.
+6. Backup private key opsional memakai PBKDF2-SHA-256 dan AES-256-GCM. Passphrase tidak dikirim ke server.
 
-Relasi singkat:
+Jika partner belum mengaktifkan kunci, UI menahan pengiriman E2EE dan menampilkan informasi. Jika private key tidak ada di perangkat, UI meminta restore backup. Kehilangan private key tanpa backup berarti riwayat yang terkait tidak bisa dibuka.
 
-```
-users 1─* user_keys
-users *─* chat_rooms           (lewat chat_members)
-chat_rooms 1─* chat_room_keys  (satu baris per anggota per versi kunci)
-chat_rooms 1─* chat_messages
-chat_messages 0..1─1 chat_messages   (reply_to_id)
-```
+## Kompatibilitas dan privasi
 
-## Cara kerja enkripsi
+Endpoint chat barter, sesi, dan kelompok yang lama tetap tersedia untuk klien lama. Payload lama disimpan sebagai Base64 dan dibaca sebagai pesan pra-E2EE. Pesan baru dari Inbox menggunakan endpoint unified dan selalu ciphertext. Server tidak membuat notifikasi berisi isi pesan.
 
-1. **Buat kunci user.** Client membuat pasangan kunci ECDH P-256. Kunci publik dikirim ke server, kunci privat disimpan di client.
-2. **Buat ruang.** Pembuat membuat kunci ruang AES-256-GCM acak, lalu membungkusnya untuk tiap anggota dengan ECDH (kunci sementara + kunci publik anggota). Hasilnya disimpan di `chat_room_keys`.
-3. **Kirim pesan.** Client mengenkripsi dengan kunci ruang dan IV acak baru (12 byte), lalu mengirim `ciphertext`, `iv`, dan `key_version`.
-4. **Baca pesan.** Client mengambil kunci terbungkus miliknya, membukanya dengan kunci privat, lalu mendekripsi pesan.
-5. **Anggota keluar atau dikeluarkan.** `current_key_version` naik, kunci ruang baru dibuat dan dibungkus hanya untuk anggota yang tersisa.
-6. **Anggota baru.** Hanya menerima kunci versi terbaru, jadi tidak bisa membaca pesan lama.
+Server tetap melihat metadata seperti anggota, waktu, ukuran payload, dan nama grup. Pencarian isi pesan berjalan pada pesan yang sudah didekripsi di perangkat. Untuk melaporkan isi pesan E2EE, pelapor dapat memilih secara sukarela untuk menyertakan kutipan.
 
-Detail lengkap ada di [`docs/chat-e2ee-design.md`](docs/chat-e2ee-design.md).
+## Verifikasi lokal
 
-## Yang terlihat dan tidak terlihat oleh server
-
-| Terlihat (metadata) | Tidak terlihat |
-|---|---|
-| Siapa chat dengan siapa, waktu kirim, ukuran pesan, nama grup, keanggotaan | Isi pesan, kunci ruang, kunci privat user |
-
-## Aturan yang harus dijaga di service
-
-SQL tidak bisa memaksa aturan ini, jadi harus dicek di kode service:
-
-- Ruang `PRIVATE` harus punya tepat 2 anggota.
-- Hanya anggota aktif (`left_at IS NULL`) yang boleh mengirim dan membaca pesan.
-- Hanya `OWNER` atau `ADMIN` yang boleh menambah atau mengeluarkan anggota grup.
-- `key_version` pada pesan harus sama dengan `chat_rooms.current_key_version`.
-- IV AES-GCM tidak boleh dipakai ulang dengan kunci yang sama.
-- Server tidak boleh menyimpan atau me-log plaintext pesan maupun kunci privat.
-
-## Query penting
-
-Ada 9 query siap pakai di `docs/chat-e2ee-design.md`:
-
-1. Cari atau buat chat pribadi (anti duplikat)
-2. Daftar ruang + pesan terakhir + jumlah belum dibaca
-3. Riwayat pesan dengan paginasi keyset
-4. Ambil kunci ruang milik user
-5. Kunci publik semua anggota (untuk membungkus kunci ruang)
-6. Tandai sudah dibaca
-7. Keluarkan anggota + rotasi kunci
-8. Hapus pesan untuk semua orang
-9. Ganti kunci user
-
-## Batasan
-
-- Pencarian isi pesan hanya bisa dilakukan di client.
-- Jika user kehilangan kunci privat dan tidak punya cadangan, riwayat chat tidak bisa dipulihkan.
-- Fitur laporan (`reports`) tidak bisa memeriksa isi chat, kecuali pelapor mengirim plaintext pesan secara sukarela.
-- Belum ada status terkirim/diterima per pesan, hanya `last_read_at` per anggota.
-- Belum ada fitur "hapus untuk saya saja".
-
-## Rencana lanjutan
-
-- Repository, service, dan controller REST (`/api/chat/...`)
-- Realtime lewat WebSocket/STOMP
-- Modul enkripsi di frontend (Web Crypto API + IndexedDB)
-- Lampiran terenkripsi di storage
-- Notifikasi pesan baru lewat tabel `notifications` yang sudah ada
+- Backend: dari direktori `backend`, jalankan `./mvnw test` (Windows: `mvnw.cmd test`).
+- Startup dengan validasi skema: jalankan aplikasi dengan konfigurasi PostgreSQL yang sesuai; Flyway menerapkan migrasi lalu Hibernate memakai `ddl-auto: validate`.
+- Frontend: modul ES dapat diperiksa dengan `node --check` satu file per panggilan.
+- Web Crypto/IndexedDB memerlukan origin aman (HTTPS atau `localhost`).

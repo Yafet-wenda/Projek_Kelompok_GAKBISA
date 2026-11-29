@@ -55,6 +55,9 @@ export default async function page(view, { id }) {
             <a href="#/profile" class="gk-btn gk-btn--sm gk-btn--secondary">
               <i class="bi bi-pencil me-1"></i>Edit profil saya
             </a>` : `
+            <button id="btn-start-chat" class="gk-btn gk-btn--sm gk-btn--secondary">
+              <i class="bi bi-chat-dots me-1"></i>Kirim pesan
+            </button>
             <button id="btn-start-barter" class="gk-btn gk-btn--sm text-white" style="background:var(--gk-primary)">
               <i class="bi bi-arrow-left-right me-1"></i>Ajukan barter keahlian
             </button>`}
@@ -118,6 +121,18 @@ export default async function page(view, { id }) {
     <div id="pub-lb" class="gp-lb" hidden></div>`;
 
   const $ = (s) => view.querySelector(s);
+
+  const chatBtn = $("#btn-start-chat");
+  if (chatBtn) chatBtn.onclick = async () => {
+    chatBtn.disabled = true;
+    try {
+      const room = await api("/api/chat/rooms/direct", { method: "POST", body: { targetUserId: id } });
+      navigate(`/chat/${room.id}`);
+    } catch (e) {
+      $("#pub-msg").innerHTML = alertBox(e.message);
+      chatBtn.disabled = false;
+    }
+  };
 
   // ---------- Grid Karya Portofolio ----------
   const grid = $("#pub-grid");

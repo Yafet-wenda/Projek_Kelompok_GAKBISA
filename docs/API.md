@@ -136,9 +136,10 @@ Tampilkan `detail` (atau `message`) ke pengguna.
 | Method | Path | Keterangan |
 |---|---|---|
 | GET/POST | `/api/groups` | Daftar kelompok yang dapat dilihat / buat kelompok `{name, skillId, level, maxMembers, visibility}`; daftar memuat penanda `recommended` bila cocok dengan skill WANT |
-| POST | `/api/groups/{id}/join` · `/leave` | Gabung / keluar; kelompok terbatas membuat permintaan |
+| POST | `/api/groups/{id}/join` · `/leave` | Gabung / keluar; kelompok terbatas membuat permintaan. Jika ruang chat E2EE sudah ada, sertakan `{wrappedKeys}` agar kunci dirotasi |
+| GET | `/api/groups/{id}/chat-rotation` | Metadata versi ruang dan anggota aktif untuk menyiapkan pembungkusan kunci sebelum perubahan roster |
 | GET | `/api/groups/{id}/members` | Daftar anggota; hanya anggota aktif |
-| POST | `/api/groups/{id}/members/{userId}/approve` | Pemilik menyetujui permintaan |
+| POST | `/api/groups/{id}/members/{userId}/approve` | Pemilik menyetujui permintaan; sertakan `{wrappedKeys}` jika ruang chat sudah ada |
 | POST | `/api/groups/{id}/transfer` · `/close` | `{newOwnerId}` / tutup kelompok |
 | GET | `/api/groups/{groupId}/chat` | — | Baca pesan; anggota aktif saja |
 | POST | `/api/groups/{groupId}/chat` | `{"message":"..."}` | Kirim pesan teks (maks. 2000 karakter) |
@@ -152,11 +153,50 @@ Tampilkan `detail` (atau `message`) ke pengguna.
 |---|---|---|
 | GET/POST | `/api/me/campus-verification` | Lihat status / ajukan `{campusEmail}`; domain diatur melalui `CAMPUS_EMAIL_DOMAINS`, perlu `CAMPUS_MAIL_API_KEY` untuk mengirim kode |
 | POST | `/api/me/campus-verification/confirm` | `{"code":"123456"}`; kode berlaku 15 menit |
+| GET | `/api/me/integrations/status` | Status konfigurasi Storage, email, JaaS, CORS, dan upload; hanya boolean/status aman tanpa kredensial atau path private key |
 | GET | `/api/admin/campus-verifications` | Daftar permintaan yang menunggu |
 | POST | `/api/admin/campus-verifications/{id}/review` | `{approved: true|false}` |
 | POST | `/api/disputes` | `{barterRequestId, reason}`; peserta barter |
 | GET | `/api/disputes/admin` | Antrean sengketa admin |
 | POST | `/api/disputes/admin/{id}/resolve` | `{resolution, addStrikeToPartner, removeStrikeFromReporter}` |
+
+### Chat E2EE dan Inbox
+Semua endpoint di bagian ini memerlukan JWT. Isi pesan E2EE dikirim sebagai Base64 ciphertext dan IV; server tidak menerima plaintext.
+
+| Method | Path | Body / Query | Keterangan |
+|---|---|---|---|
+| GET | `/api/chat/keys/me` | — | Kunci publik aktif dan cadangan privat terenkripsi milik sendiri; 404 jika belum dibuat |
+| POST | `/api/chat/keys` | `{publicKey, encryptedPrivateKey?, backupSalt?, backupIv?}` | Simpan kunci ECDH P-256 atau rotasi kunci aktif; cadangan opsional |
+| GET | `/api/chat/keys/users?ids={uuid,...}` | daftar ID user | Kunci publik aktif user lain; akun sendiri tidak disertakan |
+| GET | `/api/chat/rooms` | — | Inbox ruang aktif, preview metadata terakhir, unread, status mute |
+| GET | `/api/chat/rooms/unread-count` | — | `{count}` jumlah pesan belum dibaca di semua ruang |
+| GET | `/api/chat/rooms/{roomId}` | — | Detail ruang bagi anggota aktif |
+| POST | `/api/chat/rooms/direct` | `{targetUserId}` | Cari atau buat chat pribadi idempoten |
+| POST | `/api/chat/rooms/group` | `{name, memberIds?}` | Buat grup chat mandiri; pembuat menjadi OWNER |
+| GET | `/api/chat/rooms/context?type=DIRECT\|BARTER\|SESSION\|GROUP&id={uuid}` | — | Ambil/provisi ruang chat kontekstual |
+| GET | `/api/chat/rooms/{roomId}/members` | — | Anggota aktif, role, dan status kunci publik |
+| POST | `/api/chat/rooms/{roomId}/members` | `{memberIds, wrappedKeys}` | OWNER/ADMIN menambah anggota grup sekaligus merotasi kunci |
+| DELETE | `/api/chat/rooms/{roomId}/members/{userId}` | `{wrappedKeys}` | Keluarkan anggota atau anggota keluar; versi kunci naik dan kunci baru dibungkus untuk anggota tersisa |
+| GET | `/api/chat/rooms/{roomId}/keys` | — | Kunci ruang terbungkus milik anggota yang sedang login |
+| POST | `/api/chat/rooms/{roomId}/keys` | `{keyVersion, wrappedKeys:[{userId,recipientKeyId,ephemeralPublicKey,iv,wrappedKey}]}` | Simpan satu set kunci ruang untuk versi aktif; semua anggota aktif harus tercakup |
+| POST | `/api/chat/rooms/{roomId}/read` | — | Tandai ruang sudah dibaca dan broadcast `ROOM_READ` |
+| PATCH | `/api/chat/rooms/{roomId}/mute` | `{muted}` | Bisukan atau aktifkan notifikasi ruang |
+| GET | `/api/chat/rooms/{roomId}/messages?beforeAt=&beforeId=&limit=50` | — | Riwayat keyset maksimal 50 pesan; `beforeAt` dan `beforeId` harus berpasangan |
+| POST | `/api/chat/rooms/{roomId}/messages` | `{keyVersion,messageType,ciphertext,iv,attachmentPath?,replyToId?}` | Kirim `TEXT`, `IMAGE`, atau `FILE` terenkripsi dengan IV AES-GCM 12 byte |
+| PATCH | `/api/chat/rooms/{roomId}/messages/{messageId}` | `{keyVersion,ciphertext,iv}` | Edit pesan teks terenkripsi milik sendiri |
+| DELETE | `/api/chat/rooms/{roomId}/messages/{messageId}` | — | Hapus pesan milik sendiri untuk semua anggota |
+| POST | `/api/chat/rooms/{roomId}/messages/{messageId}/report` | `{reason,quotedText?}` | Laporkan pesan; alasan 5–500 karakter, kutipan opsional untuk pesan E2EE |
+| POST | `/api/chat/rooms/{roomId}/attachments` | multipart `file` | Upload blob yang sudah dienkripsi di browser; maksimal 10 MB |
+| GET | `/api/chat/rooms/{roomId}/attachments/{messageId}` | — | Unduh blob terenkripsi untuk anggota aktif |
+
+`wrappedKeys` dibungkus di browser dengan ECDH P-256 + HKDF-SHA-256 + AES-GCM. Payload pesan memakai AES-256-GCM. `encrypted=false` menandai pesan historis pra-E2EE yang dulu disimpan sebagai Base64; hanya jalur kompatibilitas yang mendekode isi tersebut. Pesan E2EE tidak pernah punya field plaintext di respons.
+
+#### WebSocket real-time
+Hubungkan ke native WebSocket `ws(s)://{API_BASE}/ws/realtime`. Klien wajib mengirim `{"type":"AUTH","token":"<JWT>"}` sebagai frame pertama (maksimal 5 detik), lalu menunggu `AUTHENTICATED`. JWT diverifikasi dan akun harus berstatus `ACTIVE`; token tidak dikirim lewat query URL. Koneksi lama `/ws/chat` tetap diterima sebagai alias.
+
+Setelah autentikasi, klien dapat mengirim `{"type":"SUBSCRIBE_ROOM","roomId":"<uuid>"}` atau `{"type":"UNSUBSCRIBE_ROOM","roomId":"<uuid>"}`. Server hanya mengizinkan anggota aktif ruang chat untuk subscribe dan memeriksa ulang keanggotaan sebelum mengirim event. `{"type":"TYPING","roomId":"<uuid>","typing":true|false}` meneruskan indikator mengetik tanpa menyimpannya; `{"type":"PING"}` dibalas dengan `{"type":"PONG"}`. Klien dapat membuka beberapa tab/perangkat sekaligus.
+
+Event room dikirim setelah transaksi database berhasil commit: `CHAT_MESSAGE_CREATED` (memuat DTO pesan termasuk `roomId`, ciphertext atau konten pesan legacy), `CHAT_MESSAGE_EDITED`, `CHAT_MESSAGE_DELETED`, `ROOM_READ`, `ROOM_KEY_ROTATED`, `ROOM_KEYS_UPDATED`, dan `TYPING`. Event notifikasi dikirim ke semua koneksi pengguna: `NOTIFICATION_NEW` (metadata notifikasi dan `unreadCount`), `NOTIFICATION_READ`, dan `NOTIFICATION_UNREAD_COUNT`. Klien menyambung ulang dengan jeda bertambah hingga 30 detik, melakukan heartbeat, menyinkronkan ulang data setelah koneksi pulih, dan hanya memakai polling lambat sebagai cadangan saat WebSocket terputus.
 
 ### Moderasi chat
 | Method | Path | Body | Keterangan |

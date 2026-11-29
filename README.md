@@ -53,6 +53,19 @@ Jangan aktifkan data seed demo di produksi. Saat mengaktifkan profil `prod`, isi
 
 Frontend aktif adalah aplikasi statis berbasis JavaScript modules; `legacy-thymeleaf/` hanya arsip tampilan lama.
 
+## Tes browser (Playwright)
+
+Frontend tetap tanpa build step dan tanpa dependensi npm saat dipakai. Tes browser berada terpisah di `tests/e2e/`; jalankan dengan Node.js 20 atau lebih baru dan Chromium:
+
+```bash
+cd tests/e2e
+npm install
+npx playwright install chromium
+npm test
+```
+
+Tes menjalankan `frontend/serve.js` sendiri pada port 5500, memakai respons backend deterministik, dan memeriksa tampilan login/register pada desktop 1920×1080 serta mobile 390×844. Tes juga memeriksa case-sensitive asset, dialog konfirmasi/input, alur navigasi utama, toggle tema, logout, dan error jaringan/konsol. Untuk memakai server frontend yang sudah berjalan, set `GAKBISA_E2E_URL`; bila Chromium terpasang di lokasi khusus, set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` ke path executable-nya.
+
 ## Catatan
 - Merge conflict di ±43 file telah diselesaikan dengan mengambil sisi `origin/main`.
 - `legacy-thymeleaf/gakbisa-controller-stale/` adalah folder lama berpackage `com.gakbisa` (bukan `com.gakbisa.backend`)
@@ -60,3 +73,5 @@ Frontend aktif adalah aplikasi statis berbasis JavaScript modules; `legacy-thyme
 # Campus email verification
 
 Set `CAMPUS_EMAIL_DOMAINS` to the allowed campus domains. Configure `CAMPUS_MAIL_API_KEY` and a verified `CAMPUS_MAIL_FROM` sender to send six-digit ownership codes; they expire after 15 minutes. `CAMPUS_MAIL_API_URL` defaults to the Resend-compatible email API. Without a mail key, email verification requests are rejected and admins cannot approve an unconfirmed address.
+
+Pengaturan JaaS opsional menggunakan `JAAS_APP_ID`, `JAAS_KEY_ID`, dan `JAAS_PRIVATE_KEY_FILE` (private key RSA PKCS#8 berada di `backend/keys/`, jangan commit file `.pem`/`.key`). Jika belum disetel, meeting memakai tautan publik `meet.jit.si`. Batas upload portofolio adalah 10 MB dengan MIME JPG/PNG/WEBP/PDF; batas multipart 11 MB memberi ruang untuk metadata request dan tag enkripsi. Profil pengguna menampilkan ringkasan kesiapan integrasi melalui `/api/me/integrations/status`; endpoint hanya mengembalikan status, tidak pernah mengembalikan secret, dan tidak melakukan ping ke provider.

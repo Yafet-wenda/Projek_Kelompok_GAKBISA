@@ -59,8 +59,32 @@ public class SupabaseStorageService {
     public void upload(UUID userId, UUID portfolioId, String safeFileName, byte[] content, String contentType) {
         requireConfig();
         String path = userId + "/" + portfolioId + "/" + safeFileName;
+        uploadObject(path, safeFileName, content, contentType);
+    }
+
+    /** Simpan blob yang sudah dienkripsi browser; server tidak mengetahui nama maupun tipe aslinya. */
+    public String uploadChatAttachment(UUID roomId, byte[] encryptedContent) {
+        requireConfig();
+        if (encryptedContent == null || encryptedContent.length == 0 || encryptedContent.length > 10 * 1024 * 1024 + 16) {
+            throw new ValidationException("Lampiran terenkripsi harus berukuran maksimal 10 MB");
+        }
+        String fileName = UUID.randomUUID() + ".enc";
+        String path = "chat/" + roomId + "/" + fileName;
+        uploadObject(path, fileName, encryptedContent, "application/octet-stream");
+        return path;
+    }
+
+    public FileContent downloadChatAttachment(UUID roomId, String path) {
+        requireConfig();
+        if (path == null || !path.matches("chat/" + roomId + "/[0-9a-fA-F-]{36}\\.enc")) {
+            throw new ValidationException("Path lampiran chat tidak valid");
+        }
+        return downloadPath(path);
+    }
+
+    private void uploadObject(String path, String fileName, byte[] content, String contentType) {
         String boundary = "----gakbisa" + UUID.randomUUID();
-        byte[] body = multipartBody(boundary, safeFileName, contentType, content);
+        byte[] body = multipartBody(boundary, fileName, contentType, content);
 
         HttpRequest req = withStorageKey(URI.create(apiUrl("/object/" + props.bucket() + "/" + path)))
             .timeout(Duration.ofSeconds(60))
@@ -73,6 +97,10 @@ public class SupabaseStorageService {
     public FileContent download(UUID userId, UUID portfolioId, String safeFileName) {
         requireConfig();
         String path = userId + "/" + portfolioId + "/" + safeFileName;
+        return downloadPath(path);
+    }
+
+    private FileContent downloadPath(String path) {
         HttpRequest req = withStorageKey(URI.create(apiUrl("/object/" + props.bucket() + "/" + path)))
             .timeout(Duration.ofSeconds(60))
             .GET()

@@ -29,8 +29,9 @@ spring:
 
   servlet:
     multipart:
-      max-file-size: 10MB
-      max-request-size: 11MB
+      # Portofolio dibatasi 10 MB; 11 MB menampung tag AES-GCM dan multipart boundary.
+      max-file-size: ${MAX_MULTIPART_FILE_SIZE:11MB}
+      max-request-size: ${MAX_MULTIPART_REQUEST_SIZE:11MB}
 
 server:
   port: 8080
@@ -56,6 +57,10 @@ gakbisa:
     api-key: ${CAMPUS_MAIL_API_KEY:}
     from: ${CAMPUS_MAIL_FROM:GAKBISA <onboarding@resend.dev>}
     api-url: ${CAMPUS_MAIL_API_URL:https://api.resend.com/emails}
+  jaas:
+    app-id: ${JAAS_APP_ID:}
+    key-id: ${JAAS_KEY_ID:}
+    private-key-file: ${JAAS_PRIVATE_KEY_FILE:}
 
 logging:
   # Console dibuat ringkas: jam, tingkat, logger pendek. Timestamp lengkap dan PID panjang

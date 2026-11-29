@@ -1,16 +1,14 @@
 import { api } from "../api.js";
 import { currentUser } from "../auth.js";
 import { launchInlineMeeting } from "../meeting.js";
-import { esc, fmtDate, statusBadge, toast, alertBox, toLocalInput } from "../ui.js";
+import { esc, fmtDate, statusBadge, toast, alertBox, toLocalInput, confirmDialog } from "../ui.js";
+import { mountChatRoom } from "../chat-room-ui.js";
 
-let activeChatPollTimer = null;
-let activeChatHashCleanup = null;
+let activeSessionChatCleanup = null;
 
 export default async function page(view, { id }) {
-  if (activeChatPollTimer) clearInterval(activeChatPollTimer);
-  if (activeChatHashCleanup) window.removeEventListener("hashchange", activeChatHashCleanup);
-  activeChatPollTimer = null;
-  activeChatHashCleanup = null;
+  activeSessionChatCleanup?.();
+  activeSessionChatCleanup = null;
 
   const s = await api(`/api/sessions/${id}`);
   const me = currentUser().id;
@@ -181,19 +179,8 @@ export default async function page(view, { id }) {
     ${historyBlock}
     <dialog id="session-report-dlg" class="gk-dialog"></dialog>
 
-    <!-- Chat Section -->
     <section class="gk-card p-4 mt-3" id="chat-section">
-      <h2 class="h6 fw-bold mb-3">
-        <i class="bi bi-chat-dots me-2"></i>Obrolan Sesi dengan ${esc(partner)}
-      </h2>
-      <div id="chat-messages" class="gk-chat-msgs"></div>
-      <div id="chat-err"></div>
-      <form id="chat-form" class="d-flex gap-2 mt-2 align-items-center">
-        <input name="msg" class="form-control" placeholder="Ketik pesan…" autocomplete="off" required maxlength="2000">
-        <button class="gk-btn gk-btn--chat-send text-white" type="submit">
-          <i class="bi bi-send-fill me-1"></i>Kirim
-        </button>
-      </form>
+      <div id="session-chat-room"><p class="small text-muted mb-0">Memuat ruang chat aman…</p></div>
     </section>
 
     ${feedbackBlock}
@@ -225,7 +212,7 @@ export default async function page(view, { id }) {
   });
 
   view.querySelector("#btn-reject-schedule")?.addEventListener("click", async () => {
-    if (!confirm("Tolak jadwal yang diusulkan partner?")) return;
+    if (!await confirmDialog({ title: "Tolak jadwal", message: "Tolak jadwal yang diusulkan partner?", confirmText: "Tolak jadwal", danger: true })) return;
     try {
       await api(`/api/sessions/${id}/schedule/reject`, { method: "POST" });
       toast("Jadwal ditolak");
@@ -262,7 +249,7 @@ export default async function page(view, { id }) {
 
   // ── Tombol Terima jadwal baru (pihak penerima) ───────────────────────────
   view.querySelector("#btn-confirm-resched")?.addEventListener("click", async () => {
-    if (!confirm("Terima jadwal baru yang diusulkan partner?")) return;
+    if (!await confirmDialog({ title: "Terima jadwal baru", message: "Terima jadwal baru yang diusulkan partner?", confirmText: "Terima jadwal" })) return;
     try {
       await api(`/api/sessions/${id}/reschedule/confirm`, { method: "POST" });
       toast("Jadwal baru diterima. Sesi diperbarui.");
@@ -272,7 +259,7 @@ export default async function page(view, { id }) {
 
   // ── Tombol Tolak (pihak penerima menolak) ────────────────────────────────
   view.querySelector("#btn-reject-resched")?.addEventListener("click", async () => {
-    if (!confirm("Tolak usulan jadwal ini? Jadwal sesi tidak akan berubah.")) return;
+    if (!await confirmDialog({ title: "Tolak usulan jadwal", message: "Tolak usulan jadwal ini? Jadwal sesi tidak akan berubah.", confirmText: "Tolak usulan", danger: true })) return;
     try {
       await api(`/api/sessions/${id}/reschedule/reject`, { method: "POST" });
       toast("Usulan jadwal ditolak. Jadwal tetap seperti semula.");
@@ -282,7 +269,7 @@ export default async function page(view, { id }) {
 
   // ── Tombol Tarik kembali usulan (pengusul membatalkan) ───────────────────
   view.querySelector("#btn-withdraw")?.addEventListener("click", async () => {
-    if (!confirm("Tarik kembali usulan jadwal ini?")) return;
+    if (!await confirmDialog({ title: "Tarik usulan jadwal", message: "Tarik kembali usulan jadwal ini?", confirmText: "Tarik usulan", danger: true })) return;
     try {
       await api(`/api/sessions/${id}/reschedule/reject`, { method: "POST" });
       toast("Usulan jadwal ditarik kembali.");
@@ -292,7 +279,7 @@ export default async function page(view, { id }) {
 
   view.querySelectorAll("button[data-status]").forEach((b) => (b.onclick = async () => {
     const next = b.dataset.status;
-    if (!confirm(next === "CANCELLED" ? "Batalkan sesi ini?" : "Tandai sesi ini selesai?")) return;
+    if (!await confirmDialog({ title: next === "CANCELLED" ? "Batalkan sesi" : "Selesaikan sesi", message: next === "CANCELLED" ? "Batalkan sesi ini?" : "Tandai sesi ini selesai?", confirmText: next === "CANCELLED" ? "Batalkan sesi" : "Selesaikan", danger: next === "CANCELLED" })) return;
     try {
       await api(`/api/sessions/${id}/status`, { method: "POST", body: { status: next } });
       toast("Status diperbarui");
@@ -380,100 +367,14 @@ export default async function page(view, { id }) {
     };
   }
 
-  // ── Chat ────────────────────────────────────────────────────────────────────
-  const chatBox = view.querySelector("#chat-messages");
-  const chatErr = view.querySelector("#chat-err");
-  const chatForm = view.querySelector("#chat-form");
-
-  const bubble = (m) => `
-    <div class="gk-chat-row ${m.isMe ? "gk-chat-row--me" : "gk-chat-row--partner"}">
-      <div class="gk-chat-bubble ${m.isMe ? "gk-chat-bubble--me" : "gk-chat-bubble--partner"}">
-        ${!m.isMe ? `<div class="gk-chat-sender">${esc(m.senderName)}</div>` : ""}
-        <div class="gk-chat-text">${esc(m.content)}</div>
-        <div class="gk-chat-time">${esc(fmtDate(m.createdAt))}</div>
-        <button class="btn btn-link btn-sm p-0 mt-1" data-chat-action="${m.isMe ? "delete" : "report"}" data-message="${esc(m.id)}">${m.isMe ? "Hapus" : "Laporkan"}</button>
-      </div>
-    </div>`;
-
-  let lastCount = -1;
-
-  async function loadChat(scroll = false) {
-    try {
-      const msgs = await api(`/api/sessions/${id}/chat`);
-      if (msgs.length !== lastCount) {
-        lastCount = msgs.length;
-        if (msgs.length === 0) {
-          chatBox.innerHTML = `<p class="gk-chat-empty">Belum ada pesan. Mulai obrolan dengan ${esc(partner)}!</p>`;
-        } else {
-          chatBox.innerHTML = msgs.map(bubble).join("");
-        }
-        scroll = true;
-      }
-      if (scroll) chatBox.scrollTop = chatBox.scrollHeight;
-      chatErr.innerHTML = "";
-    } catch (e) {
-      chatErr.innerHTML = alertBox("Gagal memuat pesan: " + e.message, "warning");
-    }
+  const contextType = s.groupId ? "GROUP" : "SESSION";
+  const contextId = s.groupId || id;
+  try {
+    const room = await api("/api/chat/rooms/context", { query: { type: contextType, id: contextId }, cache: false });
+    const chatContainer = view.querySelector("#session-chat-room");
+    if (chatContainer?.isConnected) activeSessionChatCleanup = mountChatRoom(chatContainer, room, { title: s.groupId ? "Chat kelompok sesi" : `Obrolan sesi dengan ${partner}` });
+  } catch (e) {
+    const chatContainer = view.querySelector("#session-chat-room");
+    if (chatContainer) chatContainer.innerHTML = alertBox(`Ruang chat tidak dapat dibuka: ${e.message}`, "warning");
   }
-
-  chatBox.onclick = async (ev) => {
-    const button = ev.target.closest("button[data-chat-action]");
-    if (!button) return;
-    const messageId = button.dataset.message;
-    try {
-      if (button.dataset.chatAction === "delete") {
-        if (!confirm("Hapus pesan ini?")) return;
-        await api(`/api/sessions/${id}/chat/${messageId}`, { method: "DELETE" });
-        toast("Pesan dihapus");
-      } else {
-        const input = prompt("Jelaskan alasan laporan (5–500 karakter)");
-        if (input === null) return;
-        const reason = input.trim();
-        if (reason.length < 5 || reason.length > 500) {
-          chatErr.innerHTML = alertBox("Alasan laporan harus 5–500 karakter");
-          return;
-        }
-        await api(`/api/sessions/${id}/chat/${messageId}/report`, { method: "POST", body: { reason } });
-        toast("Pesan dilaporkan ke admin");
-      }
-      lastCount = -1;
-      await loadChat(false);
-    } catch (e) {
-      chatErr.innerHTML = alertBox(e.message);
-    }
-  };
-
-  chatForm?.addEventListener("submit", async (ev) => {
-    ev.preventDefault();
-    const input = chatForm.querySelector("input[name=msg]");
-    const text = input.value.trim();
-    if (!text) return;
-    const btn = chatForm.querySelector("button[type=submit]");
-    btn.disabled = true;
-    try {
-      await api(`/api/sessions/${id}/chat`, { method: "POST", body: { message: text } });
-      input.value = "";
-      await loadChat(true);
-    } catch (e) {
-      chatErr.innerHTML = alertBox("Gagal mengirim pesan: " + e.message);
-    } finally {
-      btn.disabled = false;
-      input.focus();
-    }
-  });
-
-  // Load pertama & polling tiap 10 detik
-  await loadChat(true);
-  const timer = setInterval(() => loadChat(false), 10_000);
-  activeChatPollTimer = timer;
-
-  // Bersihkan timer saat navigasi hash berubah
-  const stopPoll = () => {
-    clearInterval(timer);
-    if (activeChatPollTimer === timer) activeChatPollTimer = null;
-    window.removeEventListener("hashchange", stopPoll);
-    if (activeChatHashCleanup === stopPoll) activeChatHashCleanup = null;
-  };
-  activeChatHashCleanup = stopPoll;
-  window.addEventListener("hashchange", stopPoll);
 }

@@ -40,6 +40,10 @@ public class ChatMessage {
     @Column(name = "ciphertext", columnDefinition = "text")
     private String ciphertext;
 
+    /** False untuk pesan legacy sebelum E2EE; true untuk payload yang dienkripsi browser. */
+    @Column(name = "encrypted", nullable = false)
+    private boolean encrypted;
+
     /** Base64 nonce AES-GCM, harus unik per pesan. */
     @Column(name = "iv", columnDefinition = "text")
     private String iv;

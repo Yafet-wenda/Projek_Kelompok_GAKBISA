@@ -18,7 +18,7 @@ public class NotificationController {
         this.notifications = notifications;
     }
 
-    static Map<String, Object> toMap(Notification n) {
+    public static Map<String, Object> toMap(Notification n) {
         return Map.of(
             "id", n.getId(), "title", n.getTitle(), "body", n.getBody() == null ? "" : n.getBody(),
             "type", n.getType(), "read", n.isRead(), "createdAt", n.getCreatedAt());

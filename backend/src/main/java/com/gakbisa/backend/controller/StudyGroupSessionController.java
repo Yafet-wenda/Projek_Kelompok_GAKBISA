@@ -3,6 +3,7 @@ package com.gakbisa.backend.controller;
 import com.gakbisa.backend.config.AppExceptions.ForbiddenException;
 import com.gakbisa.backend.config.AppExceptions.NotFoundException;
 import com.gakbisa.backend.config.AppExceptions.ValidationException;
+import com.gakbisa.backend.service.NotificationService;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
@@ -16,7 +17,8 @@ import java.util.UUID;
 @RequestMapping("/api/groups/{groupId}/sessions")
 public class StudyGroupSessionController {
     private final JdbcTemplate jdbc;
-    public StudyGroupSessionController(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+    private final NotificationService notifications;
+    public StudyGroupSessionController(JdbcTemplate jdbc, NotificationService notifications) { this.jdbc = jdbc; this.notifications = notifications; }
 
     @GetMapping
     public List<Map<String, Object>> list(@PathVariable UUID groupId) {
@@ -34,8 +36,9 @@ public class StudyGroupSessionController {
         String room = "gakbisa-group-" + UUID.randomUUID().toString().replace("-", "");
         UUID id = jdbc.queryForObject("INSERT INTO learning_sessions(group_id,scheduled_at,duration_minutes,meeting_provider,meeting_room,meeting_url,status) VALUES (?,?,?,'JITSI',?,?, 'SCHEDULED') RETURNING id",
             UUID.class, groupId, body.scheduledAt(), body.durationMinutes(), room, "https://meet.jit.si/" + room);
-        jdbc.update("INSERT INTO notifications(user_id,title,body,type) SELECT user_id,'Sesi kelompok dijadwalkan',?,'SESSION' FROM group_members WHERE group_id=? AND status='ACTIVE' AND user_id<>?",
-            "Sesi kelompok dijadwalkan pada " + body.scheduledAt(), groupId, actor);
+        String notificationBody = "Sesi kelompok dijadwalkan pada " + body.scheduledAt();
+        jdbc.queryForList("SELECT user_id FROM group_members WHERE group_id=? AND status='ACTIVE' AND user_id<>?", UUID.class, groupId, actor)
+            .forEach(userId -> notifications.pushToUserId(userId, "SESSION", "Sesi kelompok dijadwalkan", notificationBody));
         return jdbc.queryForMap("SELECT id, scheduled_at AS \"scheduledAt\", duration_minutes AS \"durationMinutes\", meeting_room AS \"meetingRoom\", meeting_url AS \"meetingUrl\", status FROM learning_sessions WHERE id=?", id);
     }
 

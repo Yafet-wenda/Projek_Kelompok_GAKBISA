@@ -23,9 +23,15 @@ public class ChatService {
         UUID roomId,
         UUID senderId,
         String senderName,
+        int keyVersion,
         String messageType,
         String content,
+        String ciphertext,
+        String iv,
         Instant createdAt,
+        Instant editedAt,
+        boolean deleted,
+        boolean encrypted,
         boolean isMe
     ) {}
 
@@ -35,17 +41,19 @@ public class ChatService {
     private final LearningSessionRepository sessions;
     private final UserRepository users;
     private final NotificationService notifications;
+    private final RealtimeEventService realtime;
     private final SecureRandom random = new SecureRandom();
 
     public ChatService(ChatRoomRepository chatRooms, ChatMemberRepository chatMembers,
                        ChatMessageRepository chatMessages, LearningSessionRepository sessions,
-                       UserRepository users, NotificationService notifications) {
+                       UserRepository users, NotificationService notifications, RealtimeEventService realtime) {
         this.chatRooms = chatRooms;
         this.chatMembers = chatMembers;
         this.chatMessages = chatMessages;
         this.sessions = sessions;
         this.users = users;
         this.notifications = notifications;
+        this.realtime = realtime;
     }
 
     /**
@@ -102,16 +110,22 @@ public class ChatService {
         List<ChatMessage> list = chatMessages.findActiveByRoomId(room.getId());
 
         return list.stream().map(m -> {
-            String text = decodeText(m.getCiphertext());
+            String text = m.isEncrypted() ? null : decodeText(m.getCiphertext());
             boolean isMe = m.getSender().getId().equals(currentUserId);
             return new ChatMessageDto(
                 m.getId(),
                 room.getId(),
                 m.getSender().getId(),
                 m.getSender().getFullName(),
+                m.getKeyVersion(),
                 m.getMessageType().name(),
                 text,
+                m.getCiphertext(),
+                m.getIv(),
                 m.getCreatedAt(),
+                m.getEditedAt(),
+                m.isDeleted(),
+                m.isEncrypted(),
                 isMe
             );
         }).toList();
@@ -153,6 +167,7 @@ public class ChatService {
         msg.setMessageType(ChatMessageType.TEXT);
         msg.setCiphertext(ciphertext);
         msg.setIv(iv);
+        msg.setEncrypted(false);
 
         ChatMessage saved = chatMessages.save(msg);
 
@@ -160,18 +175,26 @@ public class ChatService {
         User partner = currentUserId.equals(requester.getId()) ? target : requester;
         String preview = text.trim();
         if (preview.length() > 60) preview = preview.substring(0, 57) + "…";
-        notifications.push(partner, "CHAT", "Pesan baru dari " + sender.getFullName(), preview);
+        notifications.push(partner, "CHAT", "Pesan baru dari " + sender.getFullName(), "Buka Inbox Chat untuk melihat pesan.");
 
-        return new ChatMessageDto(
+        ChatMessageDto dto = new ChatMessageDto(
             saved.getId(),
             room.getId(),
             sender.getId(),
             sender.getFullName(),
+            saved.getKeyVersion(),
             saved.getMessageType().name(),
             text.trim(),
+            saved.getCiphertext(),
+            saved.getIv(),
             saved.getCreatedAt(),
+            saved.getEditedAt(),
+            saved.isDeleted(),
+            false,
             true
         );
+        realtime.publishToRoom(room.getId(), java.util.Map.of("type", "CHAT_MESSAGE_CREATED", "roomId", room.getId(), "message", dto));
+        return dto;
     }
 
     private String decodeText(String ciphertext) {
