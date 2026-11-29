@@ -201,7 +201,8 @@ class WebServingTest {
         mvc.perform(get("/api/chat/rooms").session(session)).andExpect(status().isUnauthorized());
         mvc.perform(get("/web/api/me").session(session)).andExpect(status().isOk())
             .andExpect(jsonPath("id").value(student.getId().toString()));
-        mvc.perform(get("/web/api/me")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/web/api/me")).andExpect(status().isOk())
+            .andExpect(jsonPath("$.login").value(false));
         mvc.perform(get("/api/me").header("Authorization", "Bearer invalid"))
             .andExpect(status().isUnauthorized());
     }
