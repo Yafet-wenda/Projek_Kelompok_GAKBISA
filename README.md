@@ -1,56 +1,72 @@
-# GAKBISA — backend & frontend terpisah
+# GAKBISA — Gantian Ajari, Kita Bisa!
+
+Aplikasi pertukaran keahlian antarmahasiswa. Satu aplikasi Spring Boot yang menyajikan
+halaman web (Thymeleaf SSR) sekaligus REST API (`/api/**`, JSON + JWT).
 
 ```
-gakbisa/
-├─ backend/            Spring Boot, API murni (JSON + JWT). Tidak lagi menyajikan HTML.
-├─ frontend/           Aplikasi web statis (HTML + ES modules). Memanggil backend lewat REST.
-├─ docs/API.md         Kontrak REST API lengkap
+GAKBISA/
+├─ backend/            Aplikasi Spring Boot: halaman SSR, panel admin, dan REST API
+├─ docs/API.md         Kontrak REST API
+├─ docs/admin-verifikasi/  Skrip + tangkapan layar verifikasi panel admin
+├─ docs/chat/          Catatan desain chat terenkripsi
 ├─ docs/laporan/       Proposal proyek
-└─ legacy-thymeleaf/   Arsip tampilan lama (Thymeleaf + PageController) sebagai bahan porting
+├─ legacy-spa/         Arsip SPA lama (HTML + ES modules) — tidak dipakai lagi
+├─ legacy-thymeleaf/   Arsip tampilan Thymeleaf generasi pertama
+└─ run.cmd             Pintasan menjalankan backend (memanggil backend/start.ps1)
 ```
 
 ## Menjalankan
 
-**Backend** (Java 25, seperti sebelumnya)
+**Cara cepat (Windows, profil Supabase):**
+```bash
+.\run.cmd supa
+```
+Lalu buka <http://localhost:8080>. Data koneksi dan `JWT_SECRET` dibaca dari `backend/.env.supabase`
+(atau `backend/.env` untuk database lokal). `JWT_SECRET` minimal 32 karakter; tanpa itu server
+memakai kunci acak sementara dan semua token hangus setiap restart.
+
+**Cara manual (Java 25):**
 ```bash
 cd backend
-cp .env.example .env      # isi DB_*, dan JWT_SECRET (min. 32 karakter: openssl rand -base64 48)
-./mvnw spring-boot:run    # http://localhost:8080  — cek: /api/health
+./mvnw spring-boot:run
 ```
 
-**Frontend** — tidak perlu build/npm. Cukup sajikan foldernya:
-```bash
-cd frontend
-python -m http.server 5500   # atau ekstensi "Live Server" di VS Code → http://localhost:5500
-```
-Alamat backend diatur di `frontend/js/config.js` (`API_BASE`). Origin frontend harus terdaftar di
-`CORS_ALLOWED_ORIGINS` pada `backend/.env` (default sudah mencakup port 5173, 3000, 5500).
+## Fitur utama
 
-## Status porting halaman (Thymeleaf → frontend baru)
-
-| Halaman lama | Status | Endpoint |
+| Area | Rute | Keterangan |
 |---|---|---|
-| login, register | ✅ `pages/login.js`, `register.js` | `/api/auth/login`, `/api/register` |
-| dashboard | ✅ `pages/dashboard.js` | `/api/dashboard` |
-| barter (daftar, terima/tolak/batal) | ✅ `pages/barter.js` | `/api/barter/*` |
-| sessions list + detail (ubah jadwal, selesai, batal, ulasan) | ✅ `pages/sessions.js`, `session-detail.js` | `/api/sessions/*`, `/api/reviews` |
-| notifications | ✅ `pages/notifications.js` | `/api/notifications/*` |
-| profile (lihat/ubah) | ✅ `pages/profile.js` | `/api/me`, `/api/users/{id}` |
-| catalog | ⬜ | `/api/skills`, `/api/categories`, `/api/portfolios` |
-| matching | ⬜ | `/api/matching/candidates` |
-| barter/request (form kirim barter) | ⬜ | `POST /api/barter` |
-| sessions/create (jadwalkan dari barter ACCEPTED) | ⬜ | `POST /api/sessions` |
-| profile/skills | ⬜ | `/api/me/skills` |
-| profil publik `/profile/{id}` | ⬜ | `/api/users/{id}`, `/api/reviews/user/{id}` |
-| portfolio (galeri, upload, edit, hapus) | ⬜ | `/api/portfolios/*` |
-| admin (dashboard, users, reports, categories) | ⬜ | `/api/admin/*` |
-| embed Jitsi di halaman (`jitsi-room.js`) | ⬜ | `/api/sessions/{id}/meeting` |
+| Autentikasi | `/login`, `/register` | Sesi form-login untuk halaman; API memakai Bearer JWT |
+| Dashboard | `/dashboard` | Ringkasan aktivitas dan rekomendasi |
+| Katalog & pencarian | `/catalog` | Cari keahlian/kategori dengan filter dan paginasi |
+| Matching | `/matching` | Kandidat partner + skor kecocokan |
+| Barter | `/barter` | Permintaan, terima/tolak, jadwalkan sesi |
+| Sesi belajar | `/sessions` | Jadwal, ubah waktu, selesai/batal, ulasan, ruang Jitsi |
+| Portofolio | `/portfolio` | Unggah, edit, hapus, moderasi bukti |
+| Chat E2EE | `/chat` | Pesan terenkripsi ujung-ke-ujung di browser; server hanya menyimpan ciphertext |
+| Panel admin | `/admin/**` | CRUD pengguna & kategori, moderasi laporan (khusus ADMIN) |
 
-Cara menambah halaman: buat `frontend/js/pages/<nama>.js` yang mengekspor `async function(view, params)`
-lalu daftarkan satu baris `route("/<path>", handler)` di `frontend/js/main.js`. Salin pola dari `barter.js`.
-Tampilan lama ada di `legacy-thymeleaf/src/main/templates/` (class CSS `gk-*` sama dan sudah dimuat).
+Detail kontrak API ada di [docs/API.md](docs/API.md).
 
-## Catatan
-- Merge conflict di ±43 file telah diselesaikan dengan mengambil sisi `origin/main`.
-- `legacy-thymeleaf/gakbisa-controller-stale/` adalah folder lama berpackage `com.gakbisa` (bukan `com.gakbisa.backend`)
-  yang tidak ikut dikompilasi; disimpan hanya sebagai arsip.
+## Chat terenkripsi
+
+Identitas chat (ECDH P-256) dibuat di browser dan disimpan di IndexedDB. Kunci privat
+dicadangkan terenkripsi dengan frasa pemulihan (PBKDF2 + AES-GCM), sehingga perangkat baru
+bisa memulihkan riwayat. Setiap anggota room menerima kunci room yang dibungkus
+(ECDH + AES-GCM). Pesan, lampiran, dan kunci tidak pernah dikirim dalam bentuk terbuka ke server.
+
+## Menguji
+
+```bash
+cd backend
+./mvnw test
+```
+
+Uji end-to-end browser (Playwright) untuk chat dua akun ada di `docs/chat/chat-e2e-ssr.mjs`;
+verifikasi panel admin ada di `docs/admin-verifikasi/` beserta tangkapan layarnya.
+
+## Arsip
+
+- `legacy-spa/` — aplikasi web statis lama (memanggil API lewat CORS). Fitur yang belum
+  sempat diporting ke SSR sudah tercakup di `backend/`; folder ini disimpan hanya sebagai referensi.
+- `legacy-thymeleaf/` — tampilan Thymeleaf generasi pertama dan controller lama berpackage
+  `com.gakbisa` yang tidak ikut dikompilasi.

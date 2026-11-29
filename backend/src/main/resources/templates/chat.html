@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head('Chat terenkripsi')}"></head>
+<body>
+<nav th:replace="~{fragments/navbar :: navbar}"></nav>
+
+<div class="app-shell">
+    <aside th:replace="~{fragments/sidebar :: sidebar}"></aside>
+
+    <div class="app-body app-body--single">
+        <main class="app-main app-main--wide">
+
+            <header class="page-head">
+                <div>
+                    <span class="eyebrow">Ruang belajar</span>
+                    <h1 class="display">Chat <em>terenkripsi</em></h1>
+                    <p class="lede">
+                        Pesan dienkripsi di browser sebelum dikirim. Server hanya menyimpan ciphertext
+                        dan tidak dapat membacanya.
+                    </p>
+                </div>
+                <div class="page-head__aside">
+                    <span class="tag tag--neutral">
+                        <th:block th:replace="~{fragments/icons :: icon('chat')}"></th:block>
+                        E2EE
+                    </span>
+                </div>
+            </header>
+
+            <div id="chat-app"
+                 th:data-user-id="${viewer.id}" th:data-token="${chatToken}" th:data-start-user="${startUserId}">
+                <div class="panel">
+                    <div class="panel-body muted">Menyiapkan chat terenkripsi...</div>
+                </div>
+            </div>
+
+        </main>
+    </div>
+</div>
+
+<footer th:replace="~{fragments/footer :: footer}"></footer>
+<div id="toasts" class="toasts" aria-live="polite"></div>
+<script th:src="@{/js/app.js}"></script>
+<link th:href="@{/css/chat.css}" rel="stylesheet">
+<script type="module" th:src="@{/js/chat/chat.js}"></script>
+</body>
+</html>

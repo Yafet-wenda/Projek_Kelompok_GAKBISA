@@ -113,7 +113,8 @@ class WebControllerTest {
             mock(MatchingService.class), mock(BarterService.class), barterRepository, portfolios,
             mock(PortfolioRepository.class), sessions, mock(LearningSessionRepository.class),
             notifications, mock(NotificationRepository.class), reviews, admin, validation.getValidator(),
-            mock(com.gakbisa.backend.service.ProfileMediaService.class));
+            mock(com.gakbisa.backend.service.ProfileMediaService.class),
+            mock(com.gakbisa.backend.security.JwtService.class));
         viewer = user("Viewer");
         signIn(viewer);
     }

@@ -39,6 +39,7 @@ import com.gakbisa.backend.repository.SkillCategoryRepository;
 import com.gakbisa.backend.repository.SkillRepository;
 import com.gakbisa.backend.repository.UserRepository;
 import com.gakbisa.backend.security.GakbisaUserDetails;
+import com.gakbisa.backend.security.JwtService;
 import com.gakbisa.backend.service.AdminService;
 import com.gakbisa.backend.service.AuthService;
 import com.gakbisa.backend.service.BarterService;
@@ -104,6 +105,7 @@ public class WebController {
     private final AdminService adminService;
     private final Validator validator;
     private final ProfileMediaService profileMedia;
+    private final JwtService jwtService;
 
     public WebController(AuthService auth, UserService userService, UserRepository userRepository,
                          SkillCategoryRepository categoryRepository, SkillRepository skillRepository,
@@ -112,7 +114,8 @@ public class WebController {
                          PortfolioRepository portfolioRepository, SessionService sessionService,
                          LearningSessionRepository sessionRepository, NotificationService notificationService,
                          NotificationRepository notificationRepository, ReviewService reviewService,
-                         AdminService adminService, Validator validator, ProfileMediaService profileMedia) {
+                         AdminService adminService, Validator validator, ProfileMediaService profileMedia,
+                         JwtService jwtService) {
         this.auth = auth;
         this.userService = userService;
         this.userRepository = userRepository;
@@ -131,6 +134,7 @@ public class WebController {
         this.adminService = adminService;
         this.validator = validator;
         this.profileMedia = profileMedia;
+        this.jwtService = jwtService;
     }
 
     private UUID currentUserId() {
@@ -559,6 +563,14 @@ public class WebController {
     public String notifications(Model model) {
         model.addAttribute("notifications", notificationService.inbox(CurrentUser.id()));
         return "notification/list";
+    }
+
+    /** Halaman chat E2EE: JS memanggil /api/chat dengan token yang diterbitkan untuk sesi ini. */
+    @GetMapping("/chat")
+    public String chat(@RequestParam(value = "userId", required = false) UUID startUserId, Model model) {
+        model.addAttribute("chatToken", jwtService.issue(viewer()).token());
+        model.addAttribute("startUserId", startUserId);
+        return "chat";
     }
 
     @PostMapping("/notifications/{id}/read")

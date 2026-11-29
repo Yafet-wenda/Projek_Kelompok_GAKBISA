@@ -58,6 +58,12 @@
                                     <th:block th:replace="~{fragments/icons :: icon('swap')}"></th:block>
                                     Ajak barter
                                 </a>
+                                <a th:href="@{/chat(userId=${user.id})}"
+                                   sec:authorize="isAuthenticated()"
+                                   class="btn btn--line btn--sm">
+                                    <th:block th:replace="~{fragments/icons :: icon('chat')}"></th:block>
+                                    Kirim pesan
+                                </a>
                                 <button type="button" sec:authorize="isAuthenticated()" data-dialog-open="report-user"
                                         class="btn btn--ghost btn--sm">Laporkan pengguna</button>
                                 <dialog id="report-user" sec:authorize="isAuthenticated()" aria-labelledby="report-user-title"

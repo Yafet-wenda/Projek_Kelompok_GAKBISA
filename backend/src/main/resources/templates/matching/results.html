@@ -99,6 +99,10 @@
                             <a th:href="@{'/profile/' + ${match.candidate.id}}" class="btn btn--line btn--sm">
                                 Lihat profil
                             </a>
+                            <a th:href="@{/chat(userId=${match.candidate.id})}" class="btn btn--line btn--sm">
+                                <th:block th:replace="~{fragments/icons :: icon('chat')}"></th:block>
+                                Kirim pesan
+                            </a>
                         </div>
                     </article>
                 </div>
