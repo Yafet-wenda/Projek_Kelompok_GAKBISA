@@ -72,7 +72,7 @@
                                 <th:block th:replace="~{fragments/icons :: icon('clock')}"></th:block>
                                 <span th:text="${#temporals.format(notif.createdAt, 'dd MMM yyyy HH:mm')}">Waktu</span>
                             </span>
-                            <span class="tag tag--neutral" th:if="${!notif.isRead}">Baru</span>
+                            <span class="tag tag--gold" th:if="${!notif.isRead}">Baru</span>
                         </div>
 
                         <div class="item-actions" th:if="${!notif.isRead}">
