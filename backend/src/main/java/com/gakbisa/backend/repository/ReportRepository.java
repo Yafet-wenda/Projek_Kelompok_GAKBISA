@@ -8,6 +8,8 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 
@@ -25,4 +27,27 @@ public interface ReportRepository extends JpaRepository<Report, UUID> {
     Page<Report> findByStatusWithReporter(@Param("status") ReportStatus status, Pageable pageable);
 
     long countByStatus(ReportStatus status);
+
+    boolean existsByReporterId(UUID reporterId);
+
+    /** Pencarian antrean moderasi: status, kata kunci alasan/pelapor, dan batas waktu masuk. */
+    @Query(value = """
+        select r from Report r join fetch r.reporter
+        where r.status in :statuses
+          and (:keyword = '' or lower(r.reason) like lower(concat('%', :keyword, '%'))
+               or lower(r.reporter.fullName) like lower(concat('%', :keyword, '%')))
+          and (:allTime = true or r.createdAt >= :from)
+        order by r.createdAt desc
+        """,
+        countQuery = """
+        select count(r) from Report r
+        where r.status in :statuses
+          and (:keyword = '' or lower(r.reason) like lower(concat('%', :keyword, '%'))
+               or lower(r.reporter.fullName) like lower(concat('%', :keyword, '%')))
+          and (:allTime = true or r.createdAt >= :from)
+        """)
+    Page<Report> search(@Param("statuses") Collection<ReportStatus> statuses,
+                        @Param("keyword") String keyword,
+                        @Param("allTime") boolean allTime, @Param("from") Instant from,
+                        Pageable pageable);
 }

@@ -42,6 +42,10 @@ export default async function page(view) {
         <div class="text-end">
           <span class="gk-badge">${esc(c.score)} poin</span>
           <div class="mt-2">
+            <button class="gk-btn gk-btn--secondary gk-btn--sm me-1"
+                    data-chat="${esc(c.userId)}">
+              <i class="bi bi-shield-lock me-1"></i>Chat terenkripsi
+            </button>
             <button class="gk-btn gk-btn--primary gk-btn--sm"
                     data-barter="${esc(c.userId)}" data-name="${esc(c.fullName)}">
               <i class="bi bi-arrow-left-right me-1"></i>Ajukan barter
@@ -76,6 +80,11 @@ export default async function page(view) {
   };
 
   view.onclick = (ev) => {
+    const chatButton = ev.target.closest("button[data-chat]");
+    if (chatButton) {
+      navigate("/chat?userId=" + encodeURIComponent(chatButton.dataset.chat));
+      return;
+    }
     const btn = ev.target.closest("button[data-barter]");
     if (btn) openBarterDialog(view, btn.dataset.barter, btn.dataset.name);
   };

@@ -2,14 +2,14 @@
 <html xmlns:th="http://www.thymeleaf.org"
       xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 <head th:replace="~{fragments/head :: head('Pertukaran keahlian mahasiswa')}"></head>
-<body>
+<body class="landing-home">
 <nav th:replace="~{fragments/navbar :: navbar}"></nav>
 
 <main>
     <section class="landing-hero">
-        <div>
-            <span class="hero-pill">Barter keahlian untuk mahasiswa</span>
-            <h1 class="display">Di sini, ilmu <em>bertukar</em>, bukan dibeli.</h1>
+        <div class="landing-hero__inner">
+        <div class="landing-hero__copy">
+            <h1 class="display">Pertukaran ilmu,<br><em>Satu Ruang Sejuta Wawasan Baru</em></h1>
             <p class="hero-lede">
                 Kamu mengajari satu hal yang kamu kuasai, lalu belajar hal lain dari
                 teman yang menguasainya. Tidak ada biaya kursus — yang ditukar adalah
@@ -47,10 +47,6 @@
         </div>
 
         <div class="landing-visual">
-            <img class="landing-visual__photo" th:src="@{/images/hero-belajar.jpg}"
-                 alt="Mahasiswa belajar bersama dengan laptop di perpustakaan kampus" width="920" height="920">
-            <span class="preview-flag">Pratinjau tampilan</span>
-
             <div class="match-preview" aria-label="Contoh kartu kecocokan partner">
                 <div class="match-preview__head">
                     <div class="person">
@@ -88,6 +84,7 @@
                     <a th:href="@{/register}" class="btn btn--line btn--sm">Lihat profil</a>
                 </div>
             </div>
+        </div>
         </div>
     </section>
 

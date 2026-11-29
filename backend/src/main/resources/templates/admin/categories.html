@@ -10,11 +10,14 @@
     <div class="app-body">
         <main class="app-main">
 
-            <header class="page-head">
+            <header class="page-head page-head--split">
                 <div>
                     <span class="eyebrow">Administrasi</span>
                     <h1 class="display">Kategori dan keahlian</h1>
-                    <p class="lede">Daftar topik yang bisa ditawarkan dan dicari pengguna saat barter.</p>
+                    <p class="lede">Kelola topik yang bisa ditawarkan dan dicari pengguna saat barter.</p>
+                </div>
+                <div class="page-head__aside">
+                    <span class="tag tag--neutral" th:text="${#lists.size(categories)} + ' kategori'">0 kategori</span>
                 </div>
             </header>
 
@@ -26,6 +29,20 @@
                 <th:block th:replace="~{fragments/icons :: icon('alert')}"></th:block>
                 <span th:text="${error}"></span>
             </div>
+
+            <section class="panel admin-toolbar-panel">
+                <form class="admin-toolbar" method="get" th:action="@{/admin/categories}" role="search">
+                    <div class="field field--grow">
+                        <label for="q">Cari kategori atau keahlian</label>
+                        <input id="q" name="q" type="search" th:value="${keyword}"
+                               placeholder="mis. Pemrograman, Java, UI/UX">
+                    </div>
+                    <div class="admin-toolbar__actions">
+                        <button type="submit" class="btn btn--dark btn--sm">Cari</button>
+                        <a th:href="@{/admin/categories}" class="btn btn--ghost btn--sm">Reset</a>
+                    </div>
+                </form>
+            </section>
 
             <section class="panel">
                 <div class="panel-head">
@@ -63,10 +80,15 @@
                     <span class="empty__icon">
                         <th:block th:replace="~{fragments/icons :: icon('layers')}"></th:block>
                     </span>
-                    <h3>Belum ada kategori</h3>
-                    <p>
+                    <h3 th:text="${#strings.isEmpty(keyword)} ? 'Belum ada kategori' : 'Tidak ada yang cocok'">
+                        Belum ada kategori
+                    </h3>
+                    <p th:if="${#strings.isEmpty(keyword)}">
                         Tambahkan kategori pertama di atas. Keahlian hanya bisa dibuat
                         di bawah sebuah kategori.
+                    </p>
+                    <p th:unless="${#strings.isEmpty(keyword)}">
+                        Coba kata kunci lain, atau tambahkan kategori/keahlian yang belum ada.
                     </p>
                 </div>
             </div>
@@ -80,13 +102,103 @@
                                 <p th:unless="${#strings.isEmpty(c.description)}" class="item-body"
                                    th:text="${c.description}">Deskripsi kategori</p>
                             </div>
-                            <span class="tag tag--neutral" th:text="${#lists.size(c.skills)} + ' keahlian'">0 keahlian</span>
+                            <span class="tag tag--neutral"
+                                  th:text="${#lists.size(c.skillRows)} + ' keahlian'">0 keahlian</span>
                         </div>
 
-                        <div th:if="${!#lists.isEmpty(c.skills)}" class="wrap" style="margin-top:10px;">
-                            <span class="tag tag--offer" th:each="s : ${c.skills}" th:text="${s}">Keahlian</span>
+                        <div class="item-actions">
+                            <details class="inline-edit">
+                                <summary>Ubah kategori</summary>
+                                <form class="inline-edit__form" method="post"
+                                      th:action="@{'/admin/categories/' + ${c.id} + '/edit'}">
+                                    <div class="inline-edit__row">
+                                        <div class="field">
+                                            <label th:for="'cat-name-' + ${c.id}">Nama kategori</label>
+                                            <input th:id="'cat-name-' + ${c.id}" name="name" type="text"
+                                                   maxlength="80" required th:value="${c.name}">
+                                        </div>
+                                        <div class="field">
+                                            <label th:for="'cat-desc-' + ${c.id}">Deskripsi (opsional)</label>
+                                            <input th:id="'cat-desc-' + ${c.id}" name="description" type="text"
+                                                   th:value="${c.description}">
+                                        </div>
+                                    </div>
+                                    <div class="inline-edit__actions">
+                                        <button type="submit" class="btn btn--dark btn--sm">Simpan</button>
+                                    </div>
+                                </form>
+                            </details>
+
+                            <form th:if="${#lists.isEmpty(c.skillRows)}"
+                                  th:action="@{'/admin/categories/' + ${c.id} + '/delete'}" method="post"
+                                  style="margin:0;">
+                                <button type="submit" class="btn btn--ghost btn--sm"
+                                        data-confirm="Hapus kategori kosong ini?">
+                                    <th:block th:replace="~{fragments/icons :: icon('trash')}"></th:block>
+                                    Hapus kategori
+                                </button>
+                            </form>
+                            <span th:unless="${#lists.isEmpty(c.skillRows)}" class="muted mini">
+                                Kosongkan keahlian dulu untuk menghapus kategori
+                            </span>
                         </div>
-                        <p th:if="${#lists.isEmpty(c.skills)}" class="muted small" style="margin-top:8px;">
+
+                        <div th:if="${!#lists.isEmpty(c.skillRows)}" class="skill-list">
+                            <div class="skill-row" th:each="s : ${c.skillRows}">
+                                <div class="skill-row__main">
+                                    <span class="skill-row__name" th:text="${s.name}">Keahlian</span>
+                                    <span class="skill-row__meta" th:text="${s.users} + ' pengguna'">0 pengguna</span>
+                                    <p th:if="${!#strings.isEmpty(s.description)}" class="muted mini"
+                                       style="margin:2px 0 0;" th:text="${s.description}">Deskripsi</p>
+                                    <details class="inline-edit">
+                                        <summary>Ubah keahlian</summary>
+                                        <form class="inline-edit__form" method="post"
+                                              th:action="@{'/admin/skills/' + ${s.id} + '/edit'}">
+                                            <div class="inline-edit__row">
+                                                <div class="field">
+                                                    <label th:for="'skill-name-' + ${s.id}">Nama keahlian</label>
+                                                    <input th:id="'skill-name-' + ${s.id}" name="name" type="text"
+                                                           maxlength="100" required th:value="${s.name}">
+                                                </div>
+                                                <div class="field">
+                                                    <label th:for="'skill-cat-' + ${s.id}">Kategori</label>
+                                                    <select th:id="'skill-cat-' + ${s.id}" name="categoryId" required>
+                                                        <option th:each="opt : ${allCategories}" th:value="${opt.id}"
+                                                                th:selected="${opt.id == c.id}" th:text="${opt.name}">
+                                                            Kategori</option>
+                                                    </select>
+                                                </div>
+                                            </div>
+                                            <div class="field">
+                                                <label th:for="'skill-desc-' + ${s.id}">Deskripsi (opsional)</label>
+                                                <input th:id="'skill-desc-' + ${s.id}" name="description" type="text"
+                                                       th:value="${s.description}">
+                                            </div>
+                                            <div class="inline-edit__actions">
+                                                <button type="submit" class="btn btn--dark btn--sm">Simpan</button>
+                                            </div>
+                                        </form>
+                                    </details>
+                                </div>
+                                <div class="skill-row__actions">
+                                    <span class="tag tag--neutral" th:if="${s.users > 0}"
+                                          th:text="${s.users} + ' pemakai'">0 pemakai</span>
+                                    <form th:if="${s.users == 0}"
+                                          th:action="@{'/admin/skills/' + ${s.id} + '/delete'}" method="post">
+                                        <button type="submit" class="btn btn--ghost btn--sm"
+                                                th:attr="aria-label=${'Hapus keahlian ' + s.name}"
+                                                data-confirm="Hapus keahlian ini? Keahlian belum dipakai siapa pun.">
+                                            <th:block th:replace="~{fragments/icons :: icon('trash')}"></th:block>
+                                        </button>
+                                    </form>
+                                    <span th:if="${s.users > 0}" class="muted mini"
+                                          title="Keahlian yang sudah dipakai tidak bisa dihapus">
+                                        Dipakai
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                        <p th:if="${#lists.isEmpty(c.skillRows)}" class="muted small" style="margin-top:8px;">
                             Belum ada keahlian di kategori ini.
                         </p>
 
@@ -119,12 +231,15 @@
             <section class="panel">
                 <div class="kicker">Cara kerja kategori</div>
                 <p class="muted small" style="margin:12px 0 0;line-height:1.65;">
-                    Nama kategori dan keahlian dibandingkan tanpa melihat huruf besar; menyimpan
-                    nama yang sudah ada akan memperbarui barisnya, bukan menduplikasi.
+                    Nama kategori dan keahlian dibandingkan tanpa melihat huruf besar. Mengubah nama
+                    ke baris yang sudah ada tidak membuat duplikat.
                 </p>
                 <p class="muted small" style="margin:10px 0 0;line-height:1.65;">
-                    Setiap keahlian menempel pada satu kategori, jadi ia muncul di tempat yang
-                    tepat ketika pengguna mencari topik untuk barter.
+                    Keahlian yang sudah dipakai di profil pengguna dilindungi dari penghapusan agar
+                    barter dan riwayat tetap valid. Pindahkan ke kategori lain bila perlu.
+                </p>
+                <p class="muted small" style="margin:10px 0 0;line-height:1.65;">
+                    Kategori hanya bisa dihapus setelah seluruh keahliannya kosong.
                 </p>
                 <a th:href="@{/catalog}" class="btn btn--line btn--sm btn--block" style="margin-top:16px;">
                     <th:block th:replace="~{fragments/icons :: icon('grid')}"></th:block>

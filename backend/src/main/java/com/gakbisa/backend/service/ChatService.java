@@ -153,7 +153,8 @@ public class ChatService {
         return memberships.stream().map(membership -> {
             ChatRoom room = membership.getRoom();
             Optional<ChatMessage> latest = messages.findFirstByRoom_IdOrderByCreatedAtDescIdDesc(room.getId());
-            long unread = messages.countUnread(room.getId(), actorId, membership.getLastReadAt());
+            Instant lastReadAt = membership.getLastReadAt() == null ? Instant.EPOCH : membership.getLastReadAt();
+            long unread = messages.countUnread(room.getId(), actorId, lastReadAt);
             return new RoomSummary(
                 room.getId(), room.getType(), room.getName(), room.getAvatarPath(),
                 room.getCurrentKeyVersion(), room.getUpdatedAt(),
@@ -287,8 +288,11 @@ public class ChatService {
         if (limit < 1 || limit > MAX_HISTORY_PAGE_SIZE) {
             throw new ValidationException("Batas riwayat pesan harus antara 1 dan " + MAX_HISTORY_PAGE_SIZE);
         }
-        return messages.findHistory(roomId, beforeAt, beforeId, PageRequest.of(0, limit))
-            .stream().map(ChatService::toMessageView).toList();
+        PageRequest page = PageRequest.of(0, limit);
+        List<ChatMessage> rows = beforeAt == null
+            ? messages.findLatest(roomId, page)
+            : messages.findHistory(roomId, beforeAt, beforeId, page);
+        return rows.stream().map(ChatService::toMessageView).toList();
     }
 
     @Transactional

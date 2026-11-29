@@ -14,10 +14,14 @@
                 <div>
                     <span class="eyebrow">Administrasi</span>
                     <h1 class="display">Kelola pengguna</h1>
-                    <p class="lede">Daftar seluruh pengguna dan administrator terdaftar di GAKBISA.</p>
+                    <p class="lede">Cari, ubah, batasi, atau hapus akun yang terdaftar di GAKBISA.</p>
                 </div>
                 <div class="page-head__aside">
-                    <span class="tag tag--neutral" th:text="${users.size()} + ' pengguna'">0 pengguna</span>
+                    <span class="tag tag--neutral" th:text="${page.totalElements} + ' pengguna'">0 pengguna</span>
+                    <a th:href="@{/admin/users/new}" class="btn btn--dark btn--sm">
+                        <th:block th:replace="~{fragments/icons :: icon('plus')}"></th:block>
+                        Tambah pengguna
+                    </a>
                 </div>
             </header>
 
@@ -30,13 +34,53 @@
                 <span th:text="${error}"></span>
             </div>
 
+            <section class="panel admin-toolbar-panel">
+                <form class="admin-toolbar" method="get" th:action="@{/admin/users}" role="search">
+                    <div class="field field--grow">
+                        <label for="q">Cari pengguna</label>
+                        <input id="q" name="q" type="search" th:value="${keyword}"
+                               placeholder="Nama, email, atau kampus">
+                    </div>
+                    <div class="field">
+                        <label for="role">Role</label>
+                        <select id="role" name="role">
+                            <option value="">Semua role</option>
+                            <option value="STUDENT"
+                                    th:selected="${roleFilter != null and roleFilter.name() == 'STUDENT'}">Mahasiswa</option>
+                            <option value="ADMIN"
+                                    th:selected="${roleFilter != null and roleFilter.name() == 'ADMIN'}">Admin</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="status">Status</label>
+                        <select id="status" name="status">
+                            <option value="">Semua status</option>
+                            <option value="ACTIVE"
+                                    th:selected="${statusFilter != null and statusFilter.name() == 'ACTIVE'}">Aktif</option>
+                            <option value="SUSPENDED"
+                                    th:selected="${statusFilter != null and statusFilter.name() == 'SUSPENDED'}">Dibatasi</option>
+                        </select>
+                    </div>
+                    <div class="admin-toolbar__actions">
+                        <button type="submit" class="btn btn--dark btn--sm">Terapkan</button>
+                        <a th:href="@{/admin/users}" class="btn btn--ghost btn--sm">Reset</a>
+                    </div>
+                </form>
+            </section>
+
             <div th:if="${#lists.isEmpty(users)}" class="panel">
                 <div class="empty">
                     <span class="empty__icon">
                         <th:block th:replace="~{fragments/icons :: icon('users')}"></th:block>
                     </span>
-                    <h3>Belum ada pengguna</h3>
-                    <p>Tidak ada data pengguna yang ditemukan di sistem database.</p>
+                    <h3 th:text="${#strings.isEmpty(keyword) and roleFilter == null and statusFilter == null}
+                        ? 'Belum ada pengguna' : 'Tidak ada yang cocok'">Belum ada pengguna</h3>
+                    <p th:if="${#strings.isEmpty(keyword) and roleFilter == null and statusFilter == null}">
+                        Tidak ada data pengguna yang ditemukan di sistem database.
+                    </p>
+                    <p th:unless="${#strings.isEmpty(keyword) and roleFilter == null and statusFilter == null}">
+                        Coba kata kunci lain atau longgarkan filter role/status.
+                    </p>
                 </div>
             </div>
 
@@ -45,6 +89,10 @@
                     <table class="table">
                         <thead>
                             <tr>
+                                <th class="table-select">
+                                    <input type="checkbox" data-check-all="bulkUsers"
+                                           aria-label="Pilih semua pengguna di halaman ini">
+                                </th>
                                 <th>Pengguna</th>
                                 <th>Email</th>
                                 <th>Role</th>
@@ -55,13 +103,22 @@
                         </thead>
                         <tbody>
                             <tr th:each="user : ${users}">
+                                <td class="table-select">
+                                    <input type="checkbox" form="bulkUsers" name="ids"
+                                           th:value="${user.id}"
+                                           th:disabled="${user.id.toString() == currentUserId.toString()}"
+                                           th:title="${user.id.toString() == currentUserId.toString()}
+                                               ? 'Akun sendiri tidak ikut aksi massal' : null"
+                                           th:attr="aria-label=${'Pilih ' + user.fullName}">
+                                </td>
                                 <td>
                                     <div class="person">
                                         <span class="avatar avatar--sm">
                                             <span th:text="${#strings.substring(user.fullName,0,1)}">A</span>
                                         </span>
                                         <div class="person__body">
-                                            <span class="cell-main" th:text="${user.fullName}">Nama pengguna</span>
+                                            <a th:href="@{'/admin/users/' + ${user.id}}" class="cell-main"
+                                               th:text="${user.fullName}">Nama pengguna</a>
                                             <span class="cell-sub" th:if="${user.campus != null and !user.campus.isEmpty()}"
                                                   th:text="${user.campus}">Kampus</span>
                                         </div>
@@ -72,14 +129,19 @@
                                     <span class="tag tag--neutral" th:text="${@label.role(user.role)}">Mahasiswa</span>
                                 </td>
                                 <td>
-                                    <span class="tag" th:attr="data-status=${user.status}" th:text="${@label.status(user.status)}">Aktif</span>
+                                    <span class="tag" th:attr="data-status=${user.status}"
+                                          th:text="${@label.status(user.status)}">Aktif</span>
                                 </td>
                                 <td class="muted" th:text="${#temporals.format(user.createdAt, 'dd MMM yyyy')}">01 Jan 2026</td>
                                 <td>
-                                    <div class="wrap" style="justify-content:flex-end;gap:6px;">
+                                    <div class="row-actions">
+                                        <a th:href="@{'/admin/users/' + ${user.id}}" class="btn btn--line btn--sm"
+                                           th:attr="aria-label=${'Ubah ' + user.fullName}">
+                                            <th:block th:replace="~{fragments/icons :: icon('edit')}"></th:block>
+                                        </a>
                                         <form th:if="${user.status.name() == 'ACTIVE'}"
                                               th:action="@{'/admin/users/' + ${user.id} + '/suspend'}"
-                                              method="post" style="margin:0;">
+                                              method="post">
                                             <button type="submit" class="btn btn--danger btn--sm"
                                                     aria-label="Suspend akun pengguna ini"
                                                     data-confirm="Suspend pengguna ini? Pengguna tidak akan bisa login sementara.">
@@ -89,42 +151,64 @@
                                         </form>
                                         <form th:if="${user.status.name() != 'ACTIVE'}"
                                               th:action="@{'/admin/users/' + ${user.id} + '/activate'}"
-                                              method="post" style="margin:0;">
+                                              method="post">
                                             <button type="submit" class="btn btn--green btn--sm"
                                                     aria-label="Aktifkan akun pengguna ini">
                                                 <th:block th:replace="~{fragments/icons :: icon('play')}"></th:block>
                                                 Aktifkan
                                             </button>
                                         </form>
-                                        <a th:href="@{'/profile/' + ${user.id}}" class="btn btn--line btn--sm"
-                                           aria-label="Lihat profil pengguna ini">
-                                            <th:block th:replace="~{fragments/icons :: icon('eye')}"></th:block>
-                                        </a>
+                                        <form th:if="${user.id.toString() != currentUserId.toString()}"
+                                              th:action="@{'/admin/users/' + ${user.id} + '/delete'}"
+                                              method="post">
+                                            <button type="submit" class="btn btn--ghost btn--sm"
+                                                    aria-label="Hapus akun pengguna ini"
+                                                    data-confirm="Hapus permanen akun ini? Aksi ini tidak bisa dibatalkan. Akun dengan riwayat tidak akan terhapus.">
+                                                <th:block th:replace="~{fragments/icons :: icon('trash')}"></th:block>
+                                            </button>
+                                        </form>
                                     </div>
                                 </td>
                             </tr>
                         </tbody>
                     </table>
                 </div>
+
+                <div class="bulk-bar">
+                    <span class="bulk-bar__hint">Centang beberapa baris untuk aksi massal.</span>
+                    <form id="bulkUsers" th:action="@{/admin/users/bulk}" method="post">
+                        <button type="submit" name="action" value="suspend" class="btn btn--danger btn--sm"
+                                data-confirm="Suspend semua akun yang dipilih?">
+                            <th:block th:replace="~{fragments/icons :: icon('pause')}"></th:block>
+                            Suspend terpilih
+                        </button>
+                        <button type="submit" name="action" value="activate" class="btn btn--green btn--sm">
+                            <th:block th:replace="~{fragments/icons :: icon('play')}"></th:block>
+                            Aktifkan terpilih
+                        </button>
+                    </form>
+                </div>
+
+                <div th:replace="~{fragments/pagination :: pager(${page}, ${pagePrefix})}"></div>
             </div>
 
             <section class="panel policy-panel" style="margin-top:24px;">
-                            <div class="kicker">Kebijakan akun</div>
-                            <div class="policy-grid">
-                                <p class="muted small">
-                                    <strong>Suspend akun</strong> menonaktifkan pengguna sementara saat
-                                    terdapat laporan pelanggaran etika atau penipuan barter.
-                                </p>
-                                <p class="muted small">
-                                    <strong>Aktifkan</strong> membuka kembali akses akun yang sebelumnya
-                                    ditangguhkan.
-                                </p>
-                            </div>
-                            <a th:href="@{/admin/reports}" class="btn btn--line btn--sm" style="margin-top:16px;">
-                                <th:block th:replace="~{fragments/icons :: icon('flag')}"></th:block>
-                                Antrean laporan
-                            </a>
-                        </section>
+                <div class="kicker">Kebijakan akun</div>
+                <div class="policy-grid">
+                    <p class="muted small">
+                        <strong>Suspend akun</strong> menonaktifkan pengguna sementara saat
+                        terdapat laporan pelanggaran etika atau penipuan barter.
+                    </p>
+                    <p class="muted small">
+                        <strong>Hapus</strong> hanya berlaku untuk akun tanpa riwayat. Akun yang pernah
+                        barter, bersesi, atau punya portofolio sebaiknya di-suspend saja.
+                    </p>
+                </div>
+                <a th:href="@{/admin/reports}" class="btn btn--line btn--sm" style="margin-top:16px;">
+                    <th:block th:replace="~{fragments/icons :: icon('flag')}"></th:block>
+                    Antrean laporan
+                </a>
+            </section>
 
         </main>
     </div>

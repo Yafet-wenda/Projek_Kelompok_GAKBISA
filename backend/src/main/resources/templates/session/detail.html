@@ -91,7 +91,7 @@
                 </div>
 
                 <div th:if="${sesi.status.name() == 'SCHEDULED' or sesi.status.name() == 'ONGOING'}"
-                     class="meeting-banner" style="margin-left:24px;margin-right:24px;">
+                     class="meeting-banner meeting-banner--inset">
                     <th:block th:replace="~{fragments/icons :: icon('video')}"></th:block>
                     <h3>Ruang pertemuan video daring</h3>
                     <p>Bergabung bersama <span th:text="${partnerName}">partner</span>.</p>
@@ -106,6 +106,10 @@
                 </div>
 
                 <div class="panel-foot" style="display:flex;flex-wrap:wrap;gap:8px;">
+                    <p th:if="${!canStart and sesi.status.name() == 'SCHEDULED'}"
+                       class="muted small" style="flex-basis:100%;margin:0 0 4px;">
+                        Tombol <strong>Mulai sesi</strong> aktif otomatis 60 menit sebelum waktu pertemuan.
+                    </p>
                     <form th:if="${canStart}" th:action="@{/sessions/{id}/start(id=${sesi.id})}" method="post" style="margin:0;">
                         <button type="submit" class="btn btn--dark btn--sm">
                             <th:block th:replace="~{fragments/icons :: icon('play')}"></th:block>

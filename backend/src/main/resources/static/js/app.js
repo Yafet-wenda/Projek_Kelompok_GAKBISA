@@ -118,6 +118,24 @@ document.addEventListener('DOMContentLoaded', function () {
     });
   });
 
+  // Pilih semua baris pada tabel admin (checkbox memakai atribut form eksternal)
+  document.querySelectorAll('[data-check-all]').forEach(function (master) {
+    var formId = master.dataset.checkAll;
+    var boxes = function () {
+      return Array.prototype.slice.call(
+        document.querySelectorAll('input[type="checkbox"][form="' + formId + '"]'));
+    };
+    master.addEventListener('change', function () {
+      boxes().forEach(function (box) { box.checked = master.checked; });
+    });
+    boxes().forEach(function (box) {
+      box.addEventListener('change', function () {
+        var all = boxes();
+        master.checked = all.length > 0 && all.every(function (b) { return b.checked; });
+      });
+    });
+  });
+
   // Smooth scroll for anchor links
   document.querySelectorAll('a[href^="#"]').forEach(function (anchor) {
     anchor.addEventListener('click', function (e) {

@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head(${mode == 'create'} ? 'Admin - Tambah pengguna' : 'Admin - Ubah pengguna')}"></head>
+<body>
+<nav th:replace="~{fragments/navbar :: navbar}"></nav>
+
+<div class="app-shell">
+    <aside th:replace="~{fragments/sidebar :: sidebar}"></aside>
+
+    <div class="app-body">
+        <main class="app-main">
+
+            <header class="page-head">
+                <div>
+                    <span class="eyebrow">Administrasi</span>
+                    <h1 class="display" th:text="${mode == 'create'} ? 'Tambah pengguna' : 'Ubah pengguna'">
+                        Tambah pengguna</h1>
+                    <p class="lede" th:text="${mode == 'create'}
+                        ? 'Buat akun baru lengkap dengan role dan status awalnya.'
+                        : 'Perbarui identitas, role, status, atau password akun ini.'">
+                        Buat akun baru lengkap dengan role dan status awalnya.
+                    </p>
+                </div>
+                <div class="page-head__aside">
+                    <a th:href="@{/admin/users}" class="btn btn--ghost btn--sm">
+                        <th:block th:replace="~{fragments/icons :: icon('arrow-left')}"></th:block>
+                        Kembali
+                    </a>
+                </div>
+            </header>
+
+            <div th:if="${error}" class="notice notice--danger" role="alert">
+                <th:block th:replace="~{fragments/icons :: icon('alert')}"></th:block>
+                <span th:text="${error}"></span>
+            </div>
+
+            <section class="panel">
+                <div class="panel-head">
+                    <div>
+                        <span class="kicker" th:text="${mode == 'create'} ? 'Akun baru' : 'Data akun'">Akun baru</span>
+                        <h2 th:text="${mode == 'create' ? 'Informasi pengguna' : targetUser.fullName}">Informasi pengguna</h2>
+                    </div>
+                </div>
+                <div class="panel-body">
+                    <form th:object="${form}" method="post"
+                          th:action="${mode == 'create'} ? @{/admin/users} : @{'/admin/users/' + ${targetUser.id}}">
+                        <div class="form-grid">
+                            <div class="field">
+                                <label for="fullName">Nama lengkap</label>
+                                <input id="fullName" type="text" th:field="*{fullName}"
+                                       maxlength="120" autocomplete="name" required>
+                            </div>
+                            <div class="field">
+                                <label for="email">Email</label>
+                                <input id="email" type="email" th:field="*{email}"
+                                       maxlength="254" autocomplete="email" required>
+                            </div>
+                            <div class="field">
+                                <label for="password" th:text="${mode == 'create'} ? 'Password' : 'Password baru (opsional)'">
+                                    Password</label>
+                                <input id="password" type="password" th:field="*{password}"
+                                       autocomplete="new-password"
+                                       th:required="${mode == 'create'}"
+                                       th:placeholder="${mode == 'create'} ? 'Minimal 8 karakter' : 'Kosongkan jika tidak diubah'">
+                                <p class="field__hint">8–72 karakter. Saat mengubah akun, kosongkan bila tidak ingin mengganti.</p>
+                            </div>
+                            <div class="field">
+                                <label for="campus">Kampus / program studi</label>
+                                <input id="campus" type="text" th:field="*{campus}"
+                                       maxlength="150" autocomplete="organization" placeholder="Opsional">
+                            </div>
+                            <div class="field">
+                                <label for="role">Role</label>
+                                <select id="role" th:field="*{role}">
+                                    <option value="STUDENT">Mahasiswa</option>
+                                    <option value="ADMIN">Admin</option>
+                                </select>
+                                <p class="field__hint">Admin bisa membuka seluruh panel administrasi.</p>
+                            </div>
+                            <div class="field">
+                                <label for="status">Status akun</label>
+                                <select id="status" th:field="*{status}">
+                                    <option value="ACTIVE">Aktif</option>
+                                    <option value="SUSPENDED">Dibatasi</option>
+                                </select>
+                                <p class="field__hint">Akun dibatasi tidak bisa login sampai diaktifkan lagi.</p>
+                            </div>
+                        </div>
+
+                        <div class="form-actions">
+                            <button type="submit" class="btn btn--dark">
+                                <th:block th:replace="~{fragments/icons :: icon('check')}"></th:block>
+                                <span th:text="${mode == 'create'} ? 'Buat akun' : 'Simpan perubahan'">Buat akun</span>
+                            </button>
+                            <a th:href="@{/admin/users}" class="btn btn--ghost">Batal</a>
+                        </div>
+                    </form>
+                </div>
+            </section>
+
+            <section th:if="${mode == 'edit' and targetUser.id.toString() != currentUserId.toString()}"
+                     class="panel danger-zone" style="margin-top:24px;">
+                <div class="panel-head">
+                    <div>
+                        <span class="kicker">Zona berbahaya</span>
+                        <h2>Hapus akun</h2>
+                    </div>
+                </div>
+                <div class="panel-body">
+                    <p class="muted small" style="margin:0 0 14px;">
+                        Penghapusan permanen hanya berhasil untuk akun tanpa riwayat. Akun yang pernah
+                        barter, bersesi, punya portofolio, ulasan, atau notifikasi akan ditolak —
+                        gunakan status <strong>Dibatasi</strong> agar riwayat komunitas tetap utuh.
+                    </p>
+                    <form th:action="@{'/admin/users/' + ${targetUser.id} + '/delete'}" method="post"
+                          style="margin:0;">
+                        <button type="submit" class="btn btn--danger btn--sm"
+                                data-confirm="Hapus permanen akun ini? Aksi ini tidak bisa dibatalkan.">
+                            <th:block th:replace="~{fragments/icons :: icon('trash')}"></th:block>
+                            Hapus akun permanen
+                        </button>
+                    </form>
+                </div>
+            </section>
+
+        </main>
+
+        <aside class="app-aside">
+            <section class="panel" th:if="${mode == 'edit'}">
+                <div class="form-aside-profile">
+                    <span class="avatar">
+                        <span th:text="${#strings.substring(targetUser.fullName,0,1)}">A</span>
+                    </span>
+                    <div>
+                        <div class="form-aside-profile__name" th:text="${targetUser.fullName}">Nama</div>
+                        <div class="form-aside-profile__meta">
+                            <span th:text="${@label.role(targetUser.role)}">Mahasiswa</span>
+                            · bergabung
+                            <span th:text="${#temporals.format(targetUser.createdAt, 'dd MMM yyyy')}">01 Jan 2026</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="kv">
+                    <div>
+                        <dt>Status</dt>
+                        <dd><span class="tag" th:attr="data-status=${targetUser.status}"
+                                  th:text="${@label.status(targetUser.status)}">Aktif</span></dd>
+                    </div>
+                    <div>
+                        <dt>Portofolio</dt>
+                        <dd th:text="${portfolioCount} + ' karya'">0 karya</dd>
+                    </div>
+                    <div>
+                        <dt>Email</dt>
+                        <dd th:text="${targetUser.email}">user@email.com</dd>
+                    </div>
+                </div>
+                <a th:href="@{'/profile/' + ${targetUser.id}}" class="btn btn--line btn--sm btn--block"
+                   style="margin-top:16px;">
+                    <th:block th:replace="~{fragments/icons :: icon('eye')}"></th:block>
+                    Lihat profil publik
+                </a>
+            </section>
+            <section class="panel" th:if="${mode == 'create'}">
+                <div class="kicker">Catatan</div>
+                <p class="muted small" style="margin:12px 0 0;line-height:1.65;">
+                    Akun yang dibuat admin langsung aktif dan bisa login dengan email serta
+                    password ini. Bagikan password lewat jalur aman, lalu minta pengguna
+                    menggantinya.
+                </p>
+                <p class="muted small" style="margin:10px 0 0;line-height:1.65;">
+                    Role <strong>Admin</strong> membuka seluruh panel administrasi. Berikan
+                    hanya kepada pengelola yang dipercaya.
+                </p>
+            </section>
+        </aside>
+    </div>
+</div>
+
+<footer th:replace="~{fragments/footer :: footer}"></footer>
+<script th:src="@{/js/app.js}"></script>
+</body>
+</html>

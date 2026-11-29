@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!--
+  Pager bersama untuk panel admin. `prefix` adalah URL daftar tanpa parameter page,
+  mis. "/admin/users?q=java&role=" — fragment menambahkan page=N sendiri.
+-->
+<div th:fragment="pager(page, prefix)" class="pager" th:if="${page.totalPages > 1}"
+     th:with="total=${page.totalPages}, current=${page.number},
+              sep=${#strings.contains(prefix, '?')} ? '&amp;' : '?',
+              start=${T(java.lang.Math).max(0, current - 2)},
+              end=${T(java.lang.Math).min(total - 1, current + 2)}">
+    <span class="pager__info"
+          th:text="'Menampilkan ' + (current * page.size + 1) + '–' + (current * page.size + page.numberOfElements)
+                   + ' dari ' + page.totalElements">Menampilkan 1–10 dari 23</span>
+    <nav class="pager__links" aria-label="Navigasi halaman">
+        <a th:if="${current > 0}" class="pager__link" rel="prev" aria-label="Halaman sebelumnya"
+           th:href="@{${prefix + sep + 'page=' + (current - 1)}}">‹</a>
+        <span th:unless="${current > 0}" class="pager__link is-disabled" aria-hidden="true">‹</span>
+
+        <span th:if="${start > 0}" class="pager__gap" aria-hidden="true">…</span>
+        <a th:each="i : ${#numbers.sequence(start, end)}" class="pager__link"
+           th:classappend="${i == current} ? 'is-active'"
+           th:href="@{${prefix + sep + 'page=' + i}}" th:text="${i + 1}"
+           th:attr="aria-current=${i == current} ? 'page' : null">1</a>
+        <span th:if="${end < total - 1}" class="pager__gap" aria-hidden="true">…</span>
+
+        <a th:if="${current < total - 1}" class="pager__link" rel="next" aria-label="Halaman berikutnya"
+           th:href="@{${prefix + sep + 'page=' + (current + 1)}}">›</a>
+        <span th:unless="${current < total - 1}" class="pager__link is-disabled" aria-hidden="true">›</span>
+    </nav>
+</div>
+
+</body>
+</html>

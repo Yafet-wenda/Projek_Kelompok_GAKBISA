@@ -5,7 +5,9 @@ import com.gakbisa.backend.domain.UserSkill;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -32,4 +34,22 @@ public interface UserSkillRepository extends JpaRepository<UserSkill, UUID> {
 
     @EntityGraph(attributePaths = {"skill", "skill.category", "user"})
     Optional<UserSkill> findByIdAndUserId(UUID id, UUID userId);
+
+    boolean existsByUserId(UUID userId);
+
+    boolean existsBySkill_Id(UUID skillId);
+
+    /** Jumlah pengguna per keahlian untuk panel admin (satu query, tanpa N+1). */
+    @Query("""
+        select us.skill.id as skillId, count(us.id) as total
+        from UserSkill us
+        where us.skill.id in :skillIds
+        group by us.skill.id
+        """)
+    List<SkillUsage> countUsageBySkillIds(@Param("skillIds") Collection<UUID> skillIds);
+
+    interface SkillUsage {
+        UUID getSkillId();
+        long getTotal();
+    }
 }

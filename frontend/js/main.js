@@ -10,6 +10,7 @@ import barter from "./pages/barter.js";
 import sessions from "./pages/sessions.js";
 import sessionDetail from "./pages/session-detail.js";
 import notifications from "./pages/notifications.js";
+import chat from "./pages/chat.js";
 import profile from "./pages/profile.js";
 import matching from "./pages/matching.js";
 import { skeletonFor } from "./skeleton.js";
@@ -22,6 +23,7 @@ route("/barter", barter);
 route("/sessions", sessions);
 route("/sessions/:id", sessionDetail);
 route("/notifications", notifications);
+route("/chat", chat);
 route("/profile", profile);
 route("/matching", matching);
 
@@ -46,6 +48,7 @@ const NAV = [
   ["/matching", "bi-search", "Cari partner"],
   ["/barter", "bi-arrow-left-right", "Barter"],
   ["/sessions", "bi-calendar-event", "Sesi"],
+  ["/chat", "bi-chat-dots", "Chat"],
   ["/notifications", "bi-bell", "Notifikasi"],
   ["/profile", "bi-person", "Profil"],
 ];

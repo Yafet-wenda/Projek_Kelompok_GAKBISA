@@ -27,4 +27,6 @@ public interface ReviewRepository extends JpaRepository<Review, UUID> {
     Double averageRatingFor(@Param("userId") UUID userId);
 
     long countByRevieweeId(UUID revieweeId);
+
+    boolean existsByReviewerIdOrRevieweeId(UUID reviewerId, UUID revieweeId);
 }

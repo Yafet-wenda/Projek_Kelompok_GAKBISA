@@ -49,6 +49,10 @@ gakbisa:
     bucket: ${STORAGE_BUCKET:portofolio-files}
     max-file-size-bytes: ${MAX_FILE_SIZE_BYTES:52428800}
     allowed-mime-types: ${ALLOWED_MIME_TYPES:image/jpeg,image/png,image/webp,video/mp4,video/webm,application/pdf}
+  # Admin root pemilik produk (opsional). Dibuat saat seed bila akunnya belum ada.
+  root-admin:
+    email: ${ROOT_ADMIN_EMAIL:}
+    password: ${ROOT_ADMIN_PASSWORD:}
 
 logging:
   # Console dibuat ringkas: jam, tingkat, logger pendek. Timestamp lengkap dan PID panjang

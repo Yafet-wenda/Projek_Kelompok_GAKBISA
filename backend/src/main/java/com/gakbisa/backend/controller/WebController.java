@@ -18,6 +18,8 @@ import com.gakbisa.backend.domain.SessionStatus;
 import com.gakbisa.backend.domain.SkillLevel;
 import com.gakbisa.backend.domain.SkillType;
 import com.gakbisa.backend.domain.User;
+import com.gakbisa.backend.domain.UserRole;
+import com.gakbisa.backend.dto.AdminUserForm;
 import com.gakbisa.backend.dto.BarterCreateRequest;
 import com.gakbisa.backend.dto.BarterRequestDto;
 import com.gakbisa.backend.dto.MatchResult;
@@ -49,6 +51,9 @@ import com.gakbisa.backend.service.UserService;
 import com.gakbisa.backend.service.ProfileMediaService;
 import jakarta.validation.Valid;
 import jakarta.validation.Validator;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -65,6 +70,8 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import java.io.IOException;
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.time.DateTimeException;
 import java.time.Duration;
 import java.time.Instant;
@@ -346,7 +353,10 @@ public class WebController {
             ? b.getTargetUser().getFullName() : b.getRequester().getFullName());
         model.addAttribute("canStart", accepted && scheduled
             && Duration.between(Instant.now(), s.getScheduledAt()).abs().toMinutes() <= 60);
-        model.addAttribute("canComplete", accepted && active);
+        // Menandai selesai baru masuk akal setelah waktunya tiba; sesi ONGOING selalu boleh.
+        boolean sessionDue = s.getScheduledAt() == null || !Instant.now().isBefore(s.getScheduledAt());
+        model.addAttribute("canComplete", accepted && (s.getStatus() == SessionStatus.ONGOING
+            || (scheduled && sessionDue)));
         model.addAttribute("canCancel", accepted && active);
         model.addAttribute("canReschedule", accepted && scheduled);
         model.addAttribute("hasReviewed", reviewService.writtenBy(uid).stream()
@@ -737,9 +747,72 @@ public class WebController {
     }
 
     @GetMapping("/admin/users")
-    public String adminUsers(Model model) {
-        model.addAttribute("users", userRepository.findAll());
+    public String adminUsers(@RequestParam(required = false) String q,
+                             @RequestParam(required = false) UserRole role,
+                             @RequestParam(required = false) AccountStatus status,
+                             @RequestParam(defaultValue = "0") int page,
+                             Model model) {
+        Page<User> result = adminService.searchUsers(q, role, status,
+            PageRequest.of(Math.max(page, 0), 10, Sort.by(Sort.Direction.DESC, "createdAt")));
+        model.addAttribute("page", result);
+        model.addAttribute("users", result.getContent());
+        model.addAttribute("keyword", q == null ? "" : q);
+        model.addAttribute("roleFilter", role);
+        model.addAttribute("statusFilter", status);
+        model.addAttribute("currentUserId", CurrentUser.id());
+        model.addAttribute("pagePrefix", "/admin/users?q=" + enc(q)
+            + "&role=" + (role == null ? "" : role.name())
+            + "&status=" + (status == null ? "" : status.name()));
         return "admin/users";
+    }
+
+    @GetMapping("/admin/users/new")
+    public String newUserForm(Model model) {
+        model.addAttribute("mode", "create");
+        model.addAttribute("form", AdminUserForm.empty());
+        return "admin/user-form";
+    }
+
+    @PostMapping("/admin/users")
+    public String createAdminUser(@ModelAttribute("form") AdminUserForm form, Model model, RedirectAttributes ra) {
+        try {
+            adminService.createUser(CurrentUser.id(), form.getFullName(), form.getEmail(), form.getPassword(),
+                form.getCampus(), parseRole(form.getRole()), parseStatus(form.getStatus()));
+        } catch (ValidationException e) {
+            model.addAttribute("mode", "create");
+            model.addAttribute("error", e.getMessage());
+            return "admin/user-form";
+        }
+        ra.addFlashAttribute("success", "Akun baru berhasil dibuat.");
+        return "redirect:/admin/users";
+    }
+
+    @GetMapping("/admin/users/{id}")
+    public String editUserForm(@PathVariable UUID id, Model model) {
+        User target = adminService.requireUser(id);
+        fillUserForm(model, "edit", target, AdminUserForm.from(target), null);
+        return "admin/user-form";
+    }
+
+    @PostMapping("/admin/users/{id}")
+    public String updateAdminUser(@PathVariable UUID id, @ModelAttribute("form") AdminUserForm form,
+                                  Model model, RedirectAttributes ra) {
+        try {
+            adminService.updateUser(CurrentUser.id(), id, form.getFullName(), form.getEmail(), form.getCampus(),
+                parseRole(form.getRole()), parseStatus(form.getStatus()), form.getPassword());
+        } catch (ValidationException e) {
+            User target = adminService.requireUser(id);
+            fillUserForm(model, "edit", target, form, e.getMessage());
+            return "admin/user-form";
+        }
+        ra.addFlashAttribute("success", "Data pengguna diperbarui.");
+        return "redirect:/admin/users";
+    }
+
+    @PostMapping("/admin/users/{id}/delete")
+    public String deleteAdminUser(@PathVariable UUID id, RedirectAttributes ra) {
+        return adminAction(() -> adminService.deleteUser(CurrentUser.id(), id),
+            ra, "Akun dihapus permanen.", "redirect:/admin/users");
     }
 
     @PostMapping("/admin/users/{id}/suspend")
@@ -752,6 +825,20 @@ public class WebController {
         return changeAccountStatus(id, AccountStatus.ACTIVE, ra, "Akun diaktifkan kembali.");
     }
 
+    @PostMapping("/admin/users/bulk")
+    public String bulkUserStatus(@RequestParam(required = false) List<UUID> ids,
+                                 @RequestParam String action, RedirectAttributes ra) {
+        AccountStatus target = "activate".equals(action) ? AccountStatus.ACTIVE : AccountStatus.SUSPENDED;
+        try {
+            int[] result = adminService.setAccountStatusBulk(CurrentUser.id(), ids, target);
+            ra.addFlashAttribute("success", result[0] + " akun diperbarui"
+                + (result[1] > 0 ? ", " + result[1] + " dilewati karena dilindungi." : "."));
+        } catch (ValidationException e) {
+            ra.addFlashAttribute("error", e.getMessage());
+        }
+        return "redirect:/admin/users";
+    }
+
     private String changeAccountStatus(UUID targetId, AccountStatus status, RedirectAttributes ra, String success) {
         UUID uid = CurrentUser.id();
         formAction(() -> adminService.setAccountStatus(uid, targetId, status), ra,
@@ -759,11 +846,30 @@ public class WebController {
         return "redirect:/admin/users";
     }
 
+    private void fillUserForm(Model model, String mode, User target, AdminUserForm form, String error) {
+        model.addAttribute("mode", mode);
+        model.addAttribute("targetUser", target);
+        model.addAttribute("form", form);
+        model.addAttribute("currentUserId", CurrentUser.id());
+        model.addAttribute("portfolioCount", portfolioRepository.countByUserId(target.getId()));
+        if (error != null) model.addAttribute("error", error);
+    }
+
     @GetMapping("/admin/reports")
-    public String adminReports(@RequestParam(required = false) ReportStatus status, Model model) {
-        model.addAttribute("reports", reportRows(status == null
-            ? adminService.pendingReports(50) : adminService.reportsByStatus(status)));
+    public String adminReports(@RequestParam(required = false) ReportStatus status,
+                               @RequestParam(required = false) String q,
+                               @RequestParam(defaultValue = "0") int days,
+                               @RequestParam(defaultValue = "0") int page,
+                               Model model) {
+        Page<Report> result = adminService.searchReports(status, q, days,
+            PageRequest.of(Math.max(page, 0), 10));
+        model.addAttribute("page", result);
+        model.addAttribute("reports", reportRows(result.getContent()));
         model.addAttribute("activeStatus", status);
+        model.addAttribute("keyword", q == null ? "" : q);
+        model.addAttribute("activeDays", days);
+        model.addAttribute("pagePrefix", "/admin/reports?status=" + (status == null ? "" : status.name())
+            + "&q=" + enc(q) + "&days=" + days);
         return "admin/reports";
     }
 
@@ -778,9 +884,35 @@ public class WebController {
         return "redirect:/admin/reports";
     }
 
+    @PostMapping("/admin/reports/bulk")
+    public String bulkReviewReports(@RequestParam(required = false) List<UUID> ids,
+                                    @RequestParam ReportStatus decision, RedirectAttributes ra) {
+        if (ids == null || ids.isEmpty()) {
+            ra.addFlashAttribute("error", "Pilih minimal satu laporan.");
+            return "redirect:/admin/reports";
+        }
+        UUID uid = CurrentUser.id();
+        int done = 0;
+        int skipped = 0;
+        for (UUID id : ids) {
+            try {
+                adminService.reviewReport(uid, id, decision, false, false);
+                done++;
+            } catch (ValidationException | NotFoundException e) {
+                skipped++;
+            }
+        }
+        ra.addFlashAttribute("success", done + " laporan ditutup"
+            + (skipped > 0 ? ", " + skipped + " dilewati." : "."));
+        return "redirect:/admin/reports";
+    }
+
     @GetMapping("/admin/categories")
-    public String adminCategories(Model model) {
-        model.addAttribute("categories", adminService.categoriesWithSkills());
+    public String adminCategories(@RequestParam(required = false) String q, Model model) {
+        model.addAttribute("categories", adminService.categoriesWithSkills(q));
+        // Daftar penuh untuk dropdown pindah kategori saat pencarian sedang aktif.
+        model.addAttribute("allCategories", categoryRepository.findAll());
+        model.addAttribute("keyword", q == null ? "" : q);
         return "admin/categories";
     }
 
@@ -792,12 +924,72 @@ public class WebController {
         return "redirect:/admin/categories";
     }
 
+    @PostMapping("/admin/categories/{id}/edit")
+    public String editCategory(@PathVariable UUID id, @RequestParam String name,
+                               @RequestParam(required = false) String description, RedirectAttributes ra) {
+        return adminAction(() -> adminService.updateCategory(id, name, description),
+            ra, "Kategori diperbarui.", "redirect:/admin/categories");
+    }
+
+    @PostMapping("/admin/categories/{id}/delete")
+    public String removeCategory(@PathVariable UUID id, RedirectAttributes ra) {
+        return adminAction(() -> adminService.deleteCategory(id),
+            ra, "Kategori dihapus.", "redirect:/admin/categories");
+    }
+
     @PostMapping("/admin/categories/{id}/skills")
     public String addCategorySkill(@PathVariable UUID id, @RequestParam String name,
                                    @RequestParam(required = false) String description, RedirectAttributes ra) {
         formAction(() -> adminService.upsertSkill(name, id, description), ra,
             "Keahlian tersimpan.", "Keahlian tidak dapat disimpan. Periksa nama dan kategorinya.");
         return "redirect:/admin/categories";
+    }
+
+    @PostMapping("/admin/skills/{id}/edit")
+    public String editSkill(@PathVariable UUID id, @RequestParam String name,
+                            @RequestParam UUID categoryId, @RequestParam(required = false) String description,
+                            RedirectAttributes ra) {
+        return adminAction(() -> adminService.updateSkill(id, name, categoryId, description),
+            ra, "Keahlian diperbarui.", "redirect:/admin/categories");
+    }
+
+    @PostMapping("/admin/skills/{id}/delete")
+    public String removeSkill(@PathVariable UUID id, RedirectAttributes ra) {
+        return adminAction(() -> adminService.deleteSkill(id),
+            ra, "Keahlian dihapus.", "redirect:/admin/categories");
+    }
+
+    private static String enc(String value) {
+        return value == null ? "" : URLEncoder.encode(value, StandardCharsets.UTF_8);
+    }
+
+    private static UserRole parseRole(String value) {
+        if (value == null || value.isBlank()) return null;
+        try {
+            return UserRole.valueOf(value);
+        } catch (IllegalArgumentException e) {
+            throw new ValidationException("Role tidak dikenal");
+        }
+    }
+
+    private static AccountStatus parseStatus(String value) {
+        if (value == null || value.isBlank()) return null;
+        try {
+            return AccountStatus.valueOf(value);
+        } catch (IllegalArgumentException e) {
+            throw new ValidationException("Status tidak dikenal");
+        }
+    }
+
+    /** Aksi admin dengan pesan gagal spesifik dari service (lebih informatif daripada formAction). */
+    private String adminAction(Runnable action, RedirectAttributes ra, String success, String redirect) {
+        try {
+            action.run();
+            ra.addFlashAttribute("success", success);
+        } catch (ValidationException | NotFoundException | ForbiddenException e) {
+            ra.addFlashAttribute("error", e.getMessage());
+        }
+        return redirect;
     }
 
     /** Materialize rows using the existing reporter fetch query; templates must not load lazy relations. */

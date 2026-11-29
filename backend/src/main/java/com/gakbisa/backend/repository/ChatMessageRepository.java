@@ -16,7 +16,14 @@ public interface ChatMessageRepository extends JpaRepository<ChatMessage, UUID> 
     @Query("""
         select m from ChatMessage m
         where m.room.id = :roomId
-          and (:beforeAt is null or m.createdAt < :beforeAt
+        order by m.createdAt desc, m.id desc
+        """)
+    List<ChatMessage> findLatest(@Param("roomId") UUID roomId, Pageable pageable);
+
+    @Query("""
+        select m from ChatMessage m
+        where m.room.id = :roomId
+          and (m.createdAt < :beforeAt
                or (m.createdAt = :beforeAt and m.id < :beforeId))
         order by m.createdAt desc, m.id desc
         """)
@@ -34,7 +41,7 @@ public interface ChatMessageRepository extends JpaRepository<ChatMessage, UUID> 
         where m.room.id = :roomId
           and m.sender.id <> :userId
           and m.deletedAt is null
-          and (:lastReadAt is null or m.createdAt > :lastReadAt)
+          and m.createdAt > :lastReadAt
         """)
     long countUnread(@Param("roomId") UUID roomId, @Param("userId") UUID userId,
                      @Param("lastReadAt") Instant lastReadAt);

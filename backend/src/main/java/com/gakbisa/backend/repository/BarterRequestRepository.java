@@ -32,4 +32,6 @@ public interface BarterRequestRepository extends JpaRepository<BarterRequest, UU
 
     boolean existsByRequesterIdAndTargetUserIdAndStatusInAndWantedUserSkill_Id(
         UUID requesterId, UUID targetUserId, List<BarterStatus> statuses, UUID wantedUserSkillId);
+
+    boolean existsByRequesterIdOrTargetUserId(UUID requesterId, UUID targetUserId);
 }

@@ -28,11 +28,11 @@ export class ApiError extends Error {
  * api("/api/barter", {method:"POST", body:{..}}) -> JSON
  * api("/api/portfolios", {method:"POST", form})  -> multipart (FormData)
  */
-export async function api(path, { method = "GET", body, query, form } = {}) {
+export async function api(path, { method = "GET", body, query, form, cache: useCache = true } = {}) {
   const url = new URL(API_BASE + path);
   if (query) for (const [k, v] of Object.entries(query)) if (v != null) url.searchParams.set(k, v);
 
-  if (method === "GET" && !form) {
+  if (method === "GET" && !form && useCache) {
     const key = url.toString();
     const hit = cache.get(key);
     if (hit && hit.expires > Date.now()) return structuredClone(await hit.promise);

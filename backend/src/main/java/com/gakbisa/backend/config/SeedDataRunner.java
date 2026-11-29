@@ -14,6 +14,7 @@ import com.gakbisa.backend.repository.UserRepository;
 import com.gakbisa.backend.repository.UserSkillRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -39,14 +40,20 @@ public class SeedDataRunner implements ApplicationRunner {
     private final SkillRepository skills;
     private final UserSkillRepository userSkills;
     private final PasswordEncoder encoder;
+    private final String rootAdminEmail;
+    private final String rootAdminPassword;
 
     public SeedDataRunner(UserRepository users, SkillCategoryRepository categories,
-                          SkillRepository skills, UserSkillRepository userSkills, PasswordEncoder encoder) {
+                          SkillRepository skills, UserSkillRepository userSkills, PasswordEncoder encoder,
+                          @Value("${gakbisa.root-admin.email:}") String rootAdminEmail,
+                          @Value("${gakbisa.root-admin.password:}") String rootAdminPassword) {
         this.users = users;
         this.categories = categories;
         this.skills = skills;
         this.userSkills = userSkills;
         this.encoder = encoder;
+        this.rootAdminEmail = rootAdminEmail;
+        this.rootAdminPassword = rootAdminPassword;
     }
 
     @Override
@@ -92,6 +99,14 @@ public class SeedDataRunner implements ApplicationRunner {
             if (inggrisSkill != null && nando != null) want(nando, inggrisSkill, SkillLevel.BEGINNER);
 
             log.info("Akun demo kelompok berhasil di-seed (Yafet, Faiz, Nando, Admin).");
+        }
+
+        // Admin root pemilik produk: dibuat sekali bila ROOT_ADMIN_EMAIL/PASSWORD diisi
+        // dan akunnya belum ada. Tidak mengubah akun yang sudah terdaftar.
+        if (!rootAdminEmail.isBlank() && !rootAdminPassword.isBlank()
+                && !users.existsByEmail(rootAdminEmail.trim())) {
+            user("Yafet Wenda (Root Admin)", rootAdminEmail.trim(), rootAdminPassword, UserRole.ADMIN);
+            log.info("Akun admin root dibuat dari konfigurasi ROOT_ADMIN_EMAIL.");
         }
     }
 

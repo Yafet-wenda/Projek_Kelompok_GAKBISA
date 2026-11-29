@@ -99,6 +99,7 @@ body.gk-app {
   width: 34px;
   height: 34px;
   border-radius: 50%;
+  object-fit: contain;
   flex-shrink: 0;
 }
 .gk-navbar__brand-mark--sm { width: 28px; height: 28px; }
