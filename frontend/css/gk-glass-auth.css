@@ -35,6 +35,8 @@
 .ga-input{display:flex;align-items:center;height:52px;padding:0 16px;border:1px solid var(--gk-border);border-radius:14px;background:var(--gk-page-bg);transition:border-color .2s,box-shadow .2s}
 .ga-input:focus-within{border-color:var(--gk-primary);box-shadow:0 0 0 4px rgba(26,107,255,.16)}
 .ga-input input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:var(--gk-ink);font:inherit;font-size:14px}
+/* Cegah ring ganda: outline global (design-system.css, !important) dimatikan di dalam .ga-input; ring cukup dari .ga-input:focus-within */
+.ga-input input:focus-visible{outline:none !important;box-shadow:none}
 .ga-eye{border:0;background:none;color:var(--gk-ink-3);cursor:pointer;font-size:18px;padding:4px;border-radius:8px;transition:color .2s,text-shadow .2s}
 .ga-eye:hover{color:var(--gk-primary);text-shadow:0 0 10px rgba(59,130,246,.6)}
 .ga-submit{height:52px;border:0;border-radius:14px;background:var(--gk-primary);color:#fff;font:inherit;font-weight:700;font-size:15px;cursor:pointer;transition:box-shadow .25s,transform .15s,opacity .2s}
