@@ -174,3 +174,157 @@
   .cr-compose button[type="submit"] { flex: 1; }
   .gk-chat-bubble { max-width: 88%; }
 }
+
+/* ============================================================
+   Dialog "Buat grup chat" — alur 2 langkah ala WhatsApp
+   Langkah 1: cari + pilih anggota (chip + daftar bercentang bulat)
+   Langkah 2: nama grup + ringkasan anggota
+   Warna mengikuti token tema (otomatis terang/gelap).
+   ============================================================ */
+.cr-dialog--group { width: min(440px, 94vw); }
+
+.cr-gc {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: min(640px, 86dvh);
+  padding: 0;
+  overflow: hidden;
+}
+.cr-gc__form { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+
+/* Header */
+.cr-gc__head { display: flex; align-items: center; gap: 0.75rem; padding: 1rem 1.25rem 0.5rem; }
+.cr-gc__titles { min-width: 0; }
+.cr-gc__titles h2 { margin: 0; font-size: 1.1rem; font-weight: 700; line-height: 1.25; }
+.cr-gc__titles small { display: block; color: var(--gk-ink-3); font-size: 0.8rem; }
+.cr-gc__icon {
+  display: grid; place-items: center; flex-shrink: 0;
+  width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%;
+  color: var(--gk-ink); background: transparent; font-size: 1.05rem;
+}
+.cr-gc__icon:hover { background: var(--gk-primary-muted); }
+.cr-gc__icon:focus-visible { outline: none; box-shadow: var(--gk-ring); }
+.cr-gc__alert { padding: 0 1.25rem; }
+.cr-gc__alert:empty { display: none; }
+.cr-gc__alert .alert { margin: 0.5rem 0 0; padding: 0.5rem 0.75rem; font-size: 0.85rem; }
+
+/* Kolom cari berbentuk pil */
+.cr-gc__search {
+  display: flex; align-items: center; gap: 0.6rem;
+  margin: 0.5rem 1.25rem; padding: 0 1rem; height: 44px;
+  border: 1px solid var(--gk-border); border-radius: 999px;
+  color: var(--gk-ink-3); background: var(--gk-page-bg);
+}
+.cr-gc__search:focus-within { border-color: var(--gk-primary); box-shadow: var(--gk-ring); }
+.cr-gc__search input {
+  flex: 1; min-width: 0; border: 0; outline: 0; background: transparent;
+  color: var(--gk-ink); font: inherit; font-size: 0.95rem;
+}
+.cr-gc__search input::placeholder { color: var(--gk-ink-3); }
+
+/* Fokus ditampilkan oleh pembungkus (pil / garis bawah), bukan kotak bawaan input.
+   !important perlu karena design-system.css memaksa outline global pada input:focus-visible. */
+.cr-gc__search input:focus,
+.cr-gc__search input:focus-visible,
+.cr-gc__namefield input:focus,
+.cr-gc__namefield input:focus-visible { outline: none !important; box-shadow: none; }
+
+/* Chip anggota terpilih */
+.cr-gc__chips { display: flex; flex-wrap: wrap; gap: 0.4rem; max-height: 96px; overflow-y: auto; padding: 0.25rem 1.25rem 0.5rem; }
+.cr-gc__chips[hidden] { display: none; }
+.cr-gc__chip {
+  display: inline-flex; align-items: center; gap: 0.4rem; max-width: 100%;
+  padding: 0.2rem 0.3rem 0.2rem 0.2rem; border-radius: 999px;
+  background: var(--gk-primary-muted); color: var(--gk-ink); font-size: 0.85rem;
+}
+.cr-gc__chip > span:not(.cr-av) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cr-gc__chip button {
+  display: grid; place-items: center; width: 20px; height: 20px; padding: 0;
+  border: 0; border-radius: 50%; color: var(--gk-ink-3); background: transparent; font-size: 1rem;
+}
+.cr-gc__chip button:hover { color: var(--gk-ink); background: rgba(127, 140, 170, 0.25); }
+
+.cr-gc__section { padding: 0.75rem 1.25rem 0.35rem; color: var(--gk-ink-3); font-size: 0.8rem; font-weight: 700; }
+
+/* Avatar inisial */
+.cr-av {
+  display: grid; place-items: center; flex-shrink: 0;
+  width: 44px; height: 44px; border-radius: 50%;
+  color: #fff; background: var(--av, var(--gk-primary));
+  font-size: 0.95rem; font-weight: 700; letter-spacing: 0.02em;
+}
+.cr-av--xs { width: 24px; height: 24px; font-size: 0.65rem; }
+.cr-av--lg { width: 52px; height: 52px; font-size: 1.05rem; }
+
+/* Daftar kontak */
+.cr-gc__list { flex: 1; min-height: 0; margin: 0; padding: 0 0 5.5rem; overflow-y: auto; list-style: none; }
+.cr-gc__row {
+  position: relative; display: grid; grid-template-columns: 44px minmax(0, 1fr) auto;
+  align-items: center; gap: 0.9rem; margin: 0; padding: 0.55rem 1.25rem; cursor: pointer;
+}
+.cr-gc__row:hover { background: color-mix(in srgb, var(--gk-primary) 7%, transparent); }
+.cr-gc__who { display: flex; flex-direction: column; min-width: 0; }
+.cr-gc__who strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.98rem; }
+.cr-gc__who small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--gk-ink-3); font-size: 0.8rem; }
+.cr-gc__check { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.cr-gc__box {
+  display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%;
+  border: 2px solid var(--gk-border-strong); color: transparent; font-size: 0.85rem;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+.cr-gc__check:checked + .cr-gc__box { color: #fff; background: var(--gk-primary); border-color: var(--gk-primary); }
+.cr-gc__check:focus-visible + .cr-gc__box { box-shadow: var(--gk-ring); }
+.cr-gc__empty { margin: 1.5rem 1.25rem; color: var(--gk-ink-3); text-align: center; }
+.cr-gc__empty[hidden] { display: none; }
+
+/* Langkah 2: nama grup */
+.cr-gc__name { display: flex; align-items: center; gap: 1rem; padding: 1rem 1.25rem 0.5rem; }
+.cr-gc__groupav {
+  display: grid; place-items: center; flex-shrink: 0;
+  width: 64px; height: 64px; border-radius: 50%;
+  color: var(--gk-primary); background: var(--gk-primary-muted); font-size: 1.8rem;
+}
+.cr-gc__namefield {
+  display: flex; align-items: center; gap: 0.5rem; flex: 1; min-width: 0; margin: 0;
+  border-bottom: 2px solid var(--gk-border-strong);
+}
+.cr-gc__namefield:focus-within { border-color: var(--gk-primary); }
+.cr-gc__namefield input {
+  flex: 1; min-width: 0; padding: 0.5rem 0; border: 0; outline: 0;
+  color: var(--gk-ink); background: transparent; font: inherit; font-size: 1.05rem;
+}
+.cr-gc__namefield input::placeholder { color: var(--gk-ink-3); }
+.cr-gc__namefield small { color: var(--gk-ink-3); font-size: 0.75rem; white-space: nowrap; }
+.cr-gc__note {
+  display: flex; align-items: flex-start; gap: 0.5rem; margin: 0.5rem 1.25rem 0.25rem; padding: 0.6rem 0.75rem;
+  border-radius: 10px; color: var(--gk-ink-3); background: var(--gk-page-bg); font-size: 0.8rem; line-height: 1.4;
+}
+.cr-gc__note i { margin-top: 0.1rem; }
+.cr-gc__members {
+  flex: 1; min-height: 0; margin: 0; padding: 0.25rem 1.25rem 5.5rem; overflow-y: auto; list-style: none;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 0.9rem 0.5rem; align-content: start;
+}
+.cr-gc__members li { display: flex; flex-direction: column; align-items: center; gap: 0.35rem; text-align: center; }
+.cr-gc__members li span:last-child {
+  display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  max-width: 100%; font-size: 0.78rem; line-height: 1.25; word-break: break-word;
+}
+
+/* Tombol bulat di pojok kanan bawah (panah / centang) */
+.cr-gc__fab {
+  position: absolute; right: 1.25rem; bottom: 1.25rem;
+  display: grid; place-items: center; width: 56px; height: 56px; padding: 0;
+  border: 0; border-radius: 16px; color: #fff; background: var(--gk-primary);
+  box-shadow: var(--gk-shadow-lg); font-size: 1.4rem;
+  transition: transform 0.15s, opacity 0.15s, background 0.15s;
+}
+.cr-gc__fab:hover:not(:disabled) { background: var(--gk-primary-dark); }
+.cr-gc__fab:active:not(:disabled) { transform: scale(0.95); }
+.cr-gc__fab:focus-visible { outline: none; box-shadow: var(--gk-shadow-lg), var(--gk-ring); }
+.cr-gc__fab:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: none; }
+
+@media (max-width: 560px) {
+  .cr-dialog--group { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; }
+  .cr-gc { height: 100dvh; border: 0; border-radius: 0; }
+}

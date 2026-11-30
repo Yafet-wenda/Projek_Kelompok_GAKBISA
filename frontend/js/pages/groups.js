@@ -46,17 +46,17 @@ export default async function page(view) {
   view.innerHTML = `
     <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3"><div><h1 class="h4 fw-bold mb-1">Kelompok belajar</h1><p class="small text-muted mb-0">Belajar bersama mahasiswa lain berdasarkan topik dan level.</p></div></div>
     <div id="groups-msg"></div>
-    <details class="gk-card p-3 mb-3"><summary class="fw-bold">Buat kelompok belajar</summary>
-      <form id="create-group" class="row g-2 mt-2">
-        <div class="col-md-6"><label class="form-label small">Nama kelompok<input class="form-control" name="name" maxlength="120" required></label></div>
-        <div class="col-md-6"><label class="form-label small">Topik<select class="form-select" name="skillId" required><option value="">Pilih keahlian</option>${skills.map((s) => `<option value="${esc(s.id)}">${esc(s.name)} · ${esc(s.category)}</option>`).join("")}</select></label></div>
-        <div class="col-md-4"><label class="form-label small">Level<select class="form-select" name="level"><option value="BEGINNER">Pemula</option><option value="INTERMEDIATE" selected>Menengah</option><option value="ADVANCED">Mahir</option></select></label></div>
-        <div class="col-md-4"><label class="form-label small">Kapasitas<input class="form-control" type="number" name="maxMembers" min="2" max="100" value="8" required></label></div>
-        <div class="col-md-4"><label class="form-label small">Visibilitas<select class="form-select" name="visibility"><option value="OPEN">Terbuka</option><option value="INVITE">Perlu persetujuan</option></select></label></div>
-        <div class="col-12"><button class="gk-btn text-white" style="background:var(--gk-primary)">Buat kelompok</button></div>
+    <details class="gk-card gk-collapse mb-3"><summary><i class="bi bi-plus-circle" aria-hidden="true"></i><span>Buat kelompok belajar</span></summary>
+      <form id="create-group" class="gk-form-grid">
+        <label class="gk-field"><span class="gk-field__label">Nama kelompok</span><input class="form-control" name="name" maxlength="120" required placeholder="Mis. Belajar Spring Boot bareng"></label>
+        <label class="gk-field gk-field--span-2"><span class="gk-field__label">Topik</span><select class="form-select" name="skillId" required><option value="">Pilih keahlian</option>${skills.map((s) => `<option value="${esc(s.id)}">${esc(s.name)} · ${esc(s.category)}</option>`).join("")}</select></label>
+        <label class="gk-field"><span class="gk-field__label">Level</span><select class="form-select" name="level"><option value="BEGINNER">Pemula</option><option value="INTERMEDIATE" selected>Menengah</option><option value="ADVANCED">Mahir</option></select></label>
+        <label class="gk-field"><span class="gk-field__label">Kapasitas</span><input class="form-control" type="number" name="maxMembers" min="2" max="100" value="8" required></label>
+        <label class="gk-field"><span class="gk-field__label">Visibilitas</span><select class="form-select" name="visibility"><option value="OPEN">Terbuka</option><option value="INVITE">Perlu persetujuan</option></select></label>
+        <div class="gk-form-grid__actions"><button class="gk-btn text-white" style="background:var(--gk-primary)">Buat kelompok</button></div>
       </form>
     </details>
-    <div class="row g-3">${cards()}</div>`;
+    <div class="gk-group-grid">${cards()}</div>`;
 
   view.querySelector("#create-group").onsubmit = async (ev) => {
     ev.preventDefault(); const d = Object.fromEntries(new FormData(ev.target));
