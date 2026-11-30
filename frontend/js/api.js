@@ -100,7 +100,7 @@ async function request(url, method, body, form) {
       token.clear();
       window.dispatchEvent(new Event("gk:unauthorized"));
     }
-    const msg = (data && (data.detail || data.message)) || res.statusText || "Permintaan gagal";
+    const msg = (data && (data.detail || data.message)) || res.statusText || `Permintaan gagal (HTTP ${res.status})`;
     throw new ApiError(res.status, msg, data);
   }
   return data;

@@ -14,7 +14,15 @@ import java.util.UUID;
 
 public interface SkillRepository extends JpaRepository<Skill, UUID> {
 
+    // open-in-view dimatikan, jadi kategori harus ikut diambil. Tanpa ini kategori berupa proxy
+    // lazy, dan controller gagal membuat DTO (LazyInitializationException) padahal keahlian
+    // sudah tersimpan: frontend menampilkan "Permintaan gagal" walau datanya masuk.
+    @EntityGraph(attributePaths = "category")
     Optional<Skill> findByNameIgnoreCase(String name);
+
+    @Override
+    @EntityGraph(attributePaths = "category")
+    Optional<Skill> findById(UUID id);
 
     // open-in-view dimatikan, jadi kategori harus ikut diambil atau proxy-nya
     // meledak saat controller mengubah entity menjadi JSON.

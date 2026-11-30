@@ -170,6 +170,7 @@ export default async function page(view) {
     const skillId = btn.dataset.addSkill;
     const skillName = btn.dataset.skillName;
     const type = btn.dataset.type;
+    view.querySelector("#catalog-msg").innerHTML = ""; // buang galat dari percobaan sebelumnya
     try {
       await api("/api/me/skills", {
         method: "POST",
