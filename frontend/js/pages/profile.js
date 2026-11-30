@@ -137,18 +137,36 @@ export default async function page(view) {
       <div class="row g-3" id="skills-display">
         <div class="col-md-6">
           <div class="p-3 rounded-4" style="background:rgba(29,95,232,0.06);border:1px solid rgba(29,95,232,0.15)">
-            <div class="d-flex align-items-center justify-content-between mb-2">
-              <span class="fw-bold" style="color:var(--gk-primary)"><i class="bi bi-award me-1"></i>Keahlian yang Ditawarkan (OFFER)</span>
-              <span class="badge bg-primary rounded-pill" id="offer-count">0</span>
+            <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+              <span class="d-flex align-items-center gap-2 fw-bold flex-wrap" style="color:var(--gk-primary)">
+                <span><i class="bi bi-award me-1"></i>Keahlian yang Ditawarkan (OFFER)</span>
+                <button type="button" class="btn btn-sm p-0 lh-1 rounded-circle d-inline-flex align-items-center justify-content-center"
+                        style="width:24px;height:24px;border:1px solid currentColor;color:var(--gk-primary)"
+                        data-add-type="OFFER" title="Tambah keahlian yang ditawarkan" aria-label="Tambah keahlian yang ditawarkan"><i class="bi bi-plus-lg"></i></button>
+              </span>
+              <span class="d-flex align-items-center gap-1 flex-shrink-0">
+                <span class="badge bg-primary rounded-pill" id="offer-count">0</span>
+                <button type="button" class="btn btn-sm p-1 lh-1 border-0" style="color:var(--gk-primary)"
+                        data-toggle-edit="OFFER" title="Ubah daftar" aria-label="Ubah daftar keahlian yang ditawarkan" aria-pressed="false"><i class="bi bi-pencil"></i></button>
+              </span>
             </div>
             <div id="offer-list" class="d-flex flex-column gap-2"></div>
           </div>
         </div>
         <div class="col-md-6">
           <div class="p-3 rounded-4" style="background:rgba(249,115,22,0.06);border:1px solid rgba(249,115,22,0.15)">
-            <div class="d-flex align-items-center justify-content-between mb-2">
-              <span class="fw-bold" style="color:#f97316"><i class="bi bi-lightbulb me-1"></i>Ingin Dipelajari (WANT)</span>
-              <span class="badge bg-warning text-dark rounded-pill" id="want-count">0</span>
+            <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+              <span class="d-flex align-items-center gap-2 fw-bold flex-wrap" style="color:#f97316">
+                <span><i class="bi bi-lightbulb me-1"></i>Ingin Dipelajari (WANT)</span>
+                <button type="button" class="btn btn-sm p-0 lh-1 rounded-circle d-inline-flex align-items-center justify-content-center"
+                        style="width:24px;height:24px;border:1px solid currentColor;color:#f97316"
+                        data-add-type="WANT" title="Tambah keahlian yang ingin dipelajari" aria-label="Tambah keahlian yang ingin dipelajari"><i class="bi bi-plus-lg"></i></button>
+              </span>
+              <span class="d-flex align-items-center gap-1 flex-shrink-0">
+                <span class="badge bg-warning text-dark rounded-pill" id="want-count">0</span>
+                <button type="button" class="btn btn-sm p-1 lh-1 border-0" style="color:#f97316"
+                        data-toggle-edit="WANT" title="Ubah daftar" aria-label="Ubah daftar keahlian yang ingin dipelajari" aria-pressed="false"><i class="bi bi-pencil"></i></button>
+              </span>
             </div>
             <div id="want-list" class="d-flex flex-column gap-2"></div>
           </div>
@@ -219,6 +237,9 @@ export default async function page(view) {
     return `<span class="badge ${x.cls}" style="font-size:11px">${esc(x.label)}</span>`;
   };
 
+  // Mode ubah per daftar: ikon sampah dan ketuk-untuk-ubah hanya muncul setelah pensil di header ditekan.
+  const editMode = { OFFER: false, WANT: false };
+
   function renderSkills() {
     const offers = skills.filter((s) => s.type === "OFFER");
     const wants = skills.filter((s) => s.type === "WANT");
@@ -226,30 +247,39 @@ export default async function page(view) {
     offerCount.textContent = offers.length;
     wantCount.textContent = wants.length;
 
-    const renderItem = (s) => `
-      <div class="p-2 rounded-3 d-flex justify-content-between align-items-center gap-2"
-           style="background:var(--gk-card-bg);border:1px solid var(--gk-border)">
-        <div class="min-w-0">
+    const renderItem = (s, editing) => `
+      <div class="p-2 rounded-3 d-flex align-items-center gap-2"
+           style="background:var(--gk-card-bg);border:1px solid var(--gk-border);${editing ? "cursor:pointer" : ""}"
+           ${editing ? `data-edit-skill="${esc(s.id)}" role="button" tabindex="0" title="Ketuk untuk ubah level atau catatan"` : ""}>
+        <div class="flex-grow-1 min-w-0">
           <div class="d-flex align-items-center gap-2 flex-wrap">
             <span class="fw-bold" style="color:var(--gk-ink)">${esc(s.skillName)}</span>
             ${levelBadge(s.level)}
-            ${s.category ? `<span class="small text-muted">(${esc(s.category)})</span>` : ""}
           </div>
+          ${s.category ? `<div class="small text-muted">${esc(s.category)}</div>` : ""}
           ${s.notes ? `<div class="small text-muted text-truncate">${esc(s.notes)}</div>` : ""}
         </div>
-        <button type="button" class="btn btn-sm text-danger p-1" data-del-skill="${esc(s.id)}"
-                title="Hapus keahlian" aria-label="Hapus keahlian">
-          <i class="bi bi-trash"></i>
-        </button><button type="button" class="btn btn-sm text-primary p-1" data-edit-skill="${esc(s.id)}" title="Ubah keahlian" aria-label="Ubah keahlian"><i class="bi bi-pencil"></i></button>
+        ${editing ? `<button type="button" class="btn btn-sm text-danger p-1 lh-1 flex-shrink-0" data-del-skill="${esc(s.id)}"
+                title="Hapus keahlian" aria-label="Hapus keahlian"><i class="bi bi-trash"></i></button>` : ""}
       </div>`;
 
-    offerList.innerHTML = offers.length
-      ? offers.map(renderItem).join("")
-      : '<p class="small text-muted m-0 py-2">Belum ada keahlian yang kamu tawarkan.</p>';
+    const EDIT_HINT = '<p class="small text-muted m-0 px-1">Ketuk keahlian untuk mengubah level atau catatan, atau tekan ikon sampah untuk menghapus.</p>';
 
-    wantList.innerHTML = wants.length
-      ? wants.map(renderItem).join("")
-      : '<p class="small text-muted m-0 py-2">Belum ada keahlian yang ingin kamu pelajari.</p>';
+    const renderList = (items, type, listEl, emptyText) => {
+      if (!items.length) editMode[type] = false; // daftar kosong: tidak ada yang bisa diubah
+      const editing = editMode[type];
+      listEl.innerHTML = items.length
+        ? (editing ? EDIT_HINT : "") + items.map((s) => renderItem(s, editing)).join("")
+        : `<p class="small text-muted m-0 py-2">${emptyText}</p>`;
+      const toggle = $(`button[data-toggle-edit="${type}"]`);
+      toggle.disabled = !items.length;
+      toggle.setAttribute("aria-pressed", String(editing));
+      toggle.title = editing ? "Selesai mengubah" : "Ubah daftar";
+      toggle.innerHTML = `<i class="bi ${editing ? "bi-check-lg" : "bi-pencil"}"></i>`;
+    };
+
+    renderList(offers, "OFFER", offerList, "Belum ada keahlian yang kamu tawarkan.");
+    renderList(wants, "WANT", wantList, "Belum ada keahlian yang ingin kamu pelajari.");
   }
   renderSkills();
 
@@ -263,6 +293,11 @@ export default async function page(view) {
     skillForm.reset();
     skillForm.hidden = true;
   };
+  function openSkillForm(type) {
+    skillForm.hidden = false;
+    if (type) skillForm.elements["type"].value = type;
+    skillForm.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
 
   skillForm.onsubmit = async (ev) => {
     ev.preventDefault();
@@ -294,7 +329,17 @@ export default async function page(view) {
   };
 
   $("#gp-skills-card").onclick = async (ev) => {
-    const edit = ev.target.closest("button[data-edit-skill]");
+    const addBtn = ev.target.closest("button[data-add-type]");
+    if (addBtn) { openSkillForm(addBtn.dataset.addType); return; }
+    const toggleBtn = ev.target.closest("button[data-toggle-edit]");
+    if (toggleBtn) {
+      const type = toggleBtn.dataset.toggleEdit;
+      editMode[type] = !editMode[type];
+      renderSkills();
+      return;
+    }
+    // ikon sampah ada di dalam baris yang bisa diketuk, jadi diperiksa lebih dulu
+    const edit = ev.target.closest("button[data-del-skill]") ? null : ev.target.closest("[data-edit-skill]");
     if (edit) {
       const skill = skills.find((s) => String(s.id) === edit.dataset.editSkill);
       const dlg = $("#skill-edit-dialog");
@@ -320,6 +365,10 @@ export default async function page(view) {
     } catch (e) {
       showMsg(e.message);
     }
+  };
+
+  $("#gp-skills-card").onkeydown = (ev) => {
+    if ((ev.key === "Enter" || ev.key === " ") && ev.target.matches("[data-edit-skill]")) { ev.preventDefault(); ev.target.click(); }
   };
 
   // ---------- Galeri Portofolio ----------
