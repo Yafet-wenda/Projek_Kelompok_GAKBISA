@@ -153,9 +153,9 @@ Tampilkan `detail` (atau `message`) ke pengguna.
 |---|---|---|
 | GET/POST | `/api/me/campus-verification` | Lihat status / ajukan `{campusEmail}`; domain diatur melalui `CAMPUS_EMAIL_DOMAINS`, perlu `CAMPUS_MAIL_API_KEY` untuk mengirim kode |
 | POST | `/api/me/campus-verification/confirm` | `{"code":"123456"}`; kode berlaku 15 menit |
-| GET | `/api/me/integrations/status` | Status konfigurasi Storage, email, JaaS, CORS, dan upload; hanya boolean/status aman tanpa kredensial atau path private key |
 | GET | `/api/admin/campus-verifications` | Daftar permintaan yang menunggu |
 | POST | `/api/admin/campus-verifications/{id}/review` | `{approved: true|false}` |
+| GET 🛡 | `/api/admin/integrations/status` | Status konfigurasi Storage, email, JaaS, CORS, dan upload; khusus admin, hanya status aman tanpa kredensial atau path private key |
 | POST | `/api/disputes` | `{barterRequestId, reason}`; peserta barter |
 | GET | `/api/disputes/admin` | Antrean sengketa admin |
 | POST | `/api/disputes/admin/{id}/resolve` | `{resolution, addStrikeToPartner, removeStrikeFromReporter}` |

@@ -70,7 +70,7 @@ class SecurityAuthorizationMvcTest {
             UsernamePasswordAuthenticationToken.authenticated("uji", null,
                 List.of(new SimpleGrantedAuthority("ROLE_STUDENT"))));
 
-        mvc.perform(get("/api/admin/probe").header("Authorization", "Bearer valid-test-token"))
+        mvc.perform(get("/api/admin/integrations/status").header("Authorization", "Bearer valid-test-token"))
             .andExpect(status().isForbidden());
     }
 
@@ -126,5 +126,6 @@ class SecurityAuthorizationMvcTest {
     static class SecurityProbeController {
         @GetMapping("/api/secure/probe") Map<String, String> secure() { return Map.of("ok", "true"); }
         @GetMapping("/api/admin/probe") Map<String, String> admin() { return Map.of("ok", "true"); }
+        @GetMapping("/api/admin/integrations/status") Map<String, String> integrationStatus() { return Map.of("ok", "true"); }
     }
 }

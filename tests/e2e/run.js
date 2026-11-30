@@ -6,7 +6,8 @@ const { spawn } = require("node:child_process");
 const { chromium } = require("playwright");
 
 const root = path.resolve(__dirname, "../..");
-const baseUrl = process.env.GAKBISA_E2E_URL || "http://127.0.0.1:5500";
+const frontendPort = process.env.GAKBISA_FRONTEND_PORT || "5500";
+const baseUrl = process.env.GAKBISA_E2E_URL || `http://127.0.0.1:${frontendPort}`;
 const backend = "http://localhost:8080";
 const user = {
   id: "11111111-1111-4111-8111-111111111111", fullName: "Mahasiswa Uji",
@@ -85,7 +86,10 @@ async function main() {
   const ownsServer = !process.env.GAKBISA_E2E_URL;
   try {
     if (ownsServer) {
-      server = spawn(process.execPath, ["frontend/serve.js"], { cwd: root, stdio: "ignore", windowsHide: true });
+      server = spawn(process.execPath, ["frontend/serve.js"], {
+        cwd: root, stdio: "ignore", windowsHide: true,
+        env: { ...process.env, GAKBISA_FRONTEND_PORT: frontendPort },
+      });
     }
     await waitForServer();
     const launchOptions = { headless: true };
@@ -147,8 +151,8 @@ async function main() {
       else if (pathname === "/api/dashboard") body = { pendingBarters: 0, activeSessions: 0, unreadNotifications: 0, topMatches: [], recentNotifications: [] };
       else if (pathname === "/api/skills") body = { content: [], totalPages: 0, totalElements: 0, number: 0 };
       else if (pathname === "/api/categories") body = [];
-      else if (pathname === "/api/me/campus-verification") body = { status: "NONE", verified: false };
-      else if (pathname === "/api/me/integrations/status") body = {
+      else if (pathname === "/api/me/campus-verification") body = { status: "NONE", verified: false, emailServiceReady: false };
+      else if (pathname === "/api/admin/integrations/status") body = {
         supabaseStorage: { configured: false, status: "NEEDS_CONFIGURATION" }, campusEmail: { configured: false, status: "EMAIL_DISABLED" },
         jaas: { configured: false, status: "PUBLIC_JITSI_FALLBACK" }, cors: { configured: true, status: "CONFIGURED_1_ORIGINS" },
         multipartUpload: { configured: true, maxFileSizeBytes: 10485760, status: "ALIGNED" },
@@ -291,6 +295,8 @@ async function main() {
     await page.getByRole("heading", { name: /Sesi dengan/ }).waitFor();
     await page.locator('.gs-side a[data-href="/profile"]').click();
     await page.locator("#gp-name").waitFor();
+    assert.equal(await page.getByRole("heading", { name: "Kesiapan integrasi layanan" }).count(), 0);
+    assert.equal(apiCalls.some((call) => call.pathname === "/api/me/integrations/status" || call.pathname === "/api/admin/integrations/status"), false);
     const themeButton = page.locator("#gk-theme-toggle");
     await themeButton.click();
     assert.equal(await page.locator("html").getAttribute("data-theme"), "light");
@@ -314,6 +320,11 @@ async function main() {
     await page.getByRole("heading", { name: `Halo, ${adminUser.fullName}` }).waitFor();
     await page.locator('.gs-side a[data-href="/admin"]').click();
     await page.getByRole("heading", { name: /Panel Administrasi/ }).waitFor();
+    await page.getByRole("button", { name: "Kesiapan integrasi" }).click();
+    await page.getByRole("heading", { name: "Kesiapan integrasi layanan" }).waitFor();
+    assert.equal(await page.getByText("Supabase Storage", { exact: true }).count(), 1);
+    assert.equal(apiCalls.some((call) => call.pathname === "/api/admin/integrations/status"), true);
+    await page.getByRole("button", { name: /Moderasi Laporan/ }).click();
     await page.getByRole("button", { name: "Tinjau (REVIEWING)" }).click();
     await page.getByRole("table").getByText("REVIEWING", { exact: true }).waitFor();
     assert.equal(await page.getByText("Perlu ditinjau", { exact: true }).count(), 1);
