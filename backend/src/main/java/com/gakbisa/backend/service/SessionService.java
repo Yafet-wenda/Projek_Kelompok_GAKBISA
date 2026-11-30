@@ -52,6 +52,10 @@ public class SessionService {
 
     @Transactional
     public LearningSession schedule(UUID actorId, SessionCreateRequest req) {
+        return scheduleInternal(actorId, req, false);
+    }
+
+    private LearningSession scheduleInternal(UUID actorId, SessionCreateRequest req, boolean followup) {
         BarterRequest b = barter.findById(req.barterRequestId())
             .orElseThrow(() -> new NotFoundException("Permintaan barter tidak ditemukan"));
         // Skenario uji #7: sesi ditolak sebelum barter diterima.
@@ -60,7 +64,7 @@ public class SessionService {
         }
         requireParticipant(b, actorId);
         if (jdbc != null) jdbc.queryForObject("SELECT id FROM barter_requests WHERE id = ? FOR UPDATE", UUID.class, b.getId());
-        validateAgreement(b.getId(), req.durationMinutes());
+        validateAgreement(b.getId(), req.durationMinutes(), followup);
         if (req.scheduledAt().isBefore(Instant.now())) {
             throw new ValidationException("Jadwal sesi tidak boleh di masa lalu");
         }
@@ -269,8 +273,8 @@ public class SessionService {
         }
         if (durationMinutes < 15 || durationMinutes > 240) throw new ValidationException("Durasi sesi harus 15 sampai 240 menit");
         if (scheduledAt.isBefore(Instant.now())) throw new ValidationException("Jadwal sesi tidak boleh di masa lalu");
-        LearningSession next = schedule(actorId,
-            new SessionCreateRequest(previous.getBarterRequest().getId(), scheduledAt, durationMinutes, null));
+        LearningSession next = scheduleInternal(actorId,
+            new SessionCreateRequest(previous.getBarterRequest().getId(), scheduledAt, durationMinutes, null), true);
         next.setFollowupOf(previous);
         return sessions.save(next);
     }
@@ -307,7 +311,7 @@ public class SessionService {
         }
     }
 
-    private void validateAgreement(UUID barterId, int durationMinutes) {
+    private void validateAgreement(UUID barterId, int durationMinutes, boolean followup) {
         // Spring injects JDBC in production. Null is retained only for the focused unit-test constructor.
         if (jdbc == null) return;
         var agreement = jdbc.query("""
@@ -322,10 +326,13 @@ public class SessionService {
         if ((Integer) agreement[0] != durationMinutes) {
             throw new ValidationException("Durasi sesi harus mengikuti kesepakatan: " + agreement[0] + " menit");
         }
-        Integer scheduled = jdbc.queryForObject("SELECT count(*) FROM learning_sessions WHERE barter_request_id = ? AND status <> 'CANCELLED'",
-            Integer.class, barterId);
-        if (scheduled != null && scheduled >= (Integer) agreement[1]) {
-            throw new ValidationException("Jumlah sesi yang disepakati sudah tercapai");
+        if (!followup) {
+            Integer scheduled = jdbc.queryForObject("SELECT count(*) FROM learning_sessions " +
+                "WHERE barter_request_id = ? AND followup_of_id IS NULL AND status <> 'CANCELLED'",
+                Integer.class, barterId);
+            if (scheduled != null && scheduled >= (Integer) agreement[1]) {
+                throw new ValidationException("Jumlah sesi yang disepakati sudah tercapai");
+            }
         }
     }
 

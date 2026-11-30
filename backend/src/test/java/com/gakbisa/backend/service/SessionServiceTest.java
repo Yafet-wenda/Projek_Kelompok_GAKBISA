@@ -6,6 +6,8 @@ import com.gakbisa.backend.domain.*;
 import com.gakbisa.backend.dto.SessionCreateRequest;
 import com.gakbisa.backend.repository.BarterRequestRepository;
 import com.gakbisa.backend.repository.LearningSessionRepository;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.ResultSetExtractor;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -130,6 +132,32 @@ class SessionServiceTest {
 
         assertEquals(BarterStatus.ACCEPTED, accepted.getStatus());
         verify(barter, never()).save(any());
+    }
+
+    @Test
+    void sesiLanjutanTetapDapatDiusulkanSetelahBatasSesiAwalTercapai() {
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        service.setJdbcTemplate(jdbc);
+        LearningSession previous = sessionOf(accepted, SessionStatus.COMPLETED);
+        Instant scheduledAt = Instant.now().plus(2, ChronoUnit.DAYS);
+        when(sessions.findById(previous.getId())).thenReturn(Optional.of(previous));
+        when(barter.findById(accepted.getId())).thenReturn(Optional.of(accepted));
+        when(jdbc.queryForObject(contains("learning_goals"), eq(Integer.class), eq(accepted.getId())))
+            .thenReturn(1);
+        when(jdbc.queryForObject(contains("session_feedback"), eq(Integer.class), eq(previous.getId())))
+            .thenReturn(0);
+        when(jdbc.queryForObject(contains("FOR UPDATE"), eq(UUID.class), eq(accepted.getId())))
+            .thenReturn(accepted.getId());
+        doReturn(new Object[] {60, 1, true}).when(jdbc).query(contains("SELECT duration_minutes, session_count"),
+            org.mockito.ArgumentMatchers.<ResultSetExtractor<Object[]>>any(), eq(accepted.getId()));
+
+        LearningSession followup = service.scheduleFollowup(requester.getId(), previous.getId(), scheduledAt, 60);
+
+        assertEquals(previous, followup.getFollowupOf());
+        assertEquals(SessionStatus.SCHEDULED, followup.getStatus());
+        assertEquals(scheduledAt, followup.getScheduledAt());
+        verify(jdbc, never()).queryForObject(contains("SELECT count(*) FROM learning_sessions"),
+            eq(Integer.class), eq(accepted.getId()));
     }
 
     @Test
