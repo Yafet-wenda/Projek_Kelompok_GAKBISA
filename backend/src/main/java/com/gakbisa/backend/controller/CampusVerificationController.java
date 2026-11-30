@@ -73,9 +73,10 @@ public class CampusVerificationController {
     @GetMapping("/api/me/campus-verification")
     public Map<String, Object> status() {
         List<Map<String, Object>> rows = jdbc.queryForList("SELECT campus_email AS \"campusEmail\",status,requested_at AS \"requestedAt\",reviewed_at AS \"reviewedAt\" FROM campus_verification_requests WHERE user_id=? ORDER BY requested_at DESC LIMIT 1", CurrentUser.id());
-        if (rows.isEmpty()) return Map.of("verified", jdbc.queryForObject("SELECT is_verified FROM users WHERE id=?", Boolean.class, CurrentUser.id()), "status", "NONE");
-        Map<String, Object> result = rows.getFirst();
+        Map<String, Object> result = rows.isEmpty() ? new java.util.HashMap<>() : new java.util.HashMap<>(rows.getFirst());
+        if (rows.isEmpty()) result.put("status", "NONE");
         result.put("verified", jdbc.queryForObject("SELECT is_verified FROM users WHERE id=?", Boolean.class, CurrentUser.id()));
+        result.put("emailServiceReady", mail.configured());
         return result;
     }
 

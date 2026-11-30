@@ -2,7 +2,7 @@ import { api } from "../api.js";
 import { esc, fmtDate, toast, alertBox, confirmDialog } from "../ui.js";
 
 export default async function page(view) {
-  const [summary, initialReports, users, categories, disputes, campusRequests, chatReports, feedback] = await Promise.all([
+  const [summary, initialReports, users, categories, disputes, campusRequests, chatReports, feedback, integrations] = await Promise.all([
     api("/api/admin/summary").catch(() => ({})),
     api("/api/admin/reports", { query: { status: "PENDING" } }).catch(() => []),
     api("/api/admin/users").catch(() => []),
@@ -11,11 +11,12 @@ export default async function page(view) {
     api("/api/admin/campus-verifications").catch(() => []),
     api("/api/admin/chat-reports").catch(() => []),
     api("/api/feedback/admin").catch(() => []),
+    api("/api/admin/integrations/status", { cache: false }).catch(() => null),
   ]);
 
   let reports = initialReports;
   let reportFilter = "PENDING";
-  let activeTab = "reports"; // reports | disputes | users | categories | chat
+  let activeTab = "reports"; // reports | disputes | users | categories | chat | integrations
 
   function render() {
     view.innerHTML = `
@@ -83,6 +84,7 @@ export default async function page(view) {
         <li class="nav-item"><button class="nav-link ${activeTab === "verification" ? "active" : ""}" data-tab="verification"><i class="bi bi-patch-check me-1"></i>Verifikasi kampus (${campusRequests.length})</button></li>
         <li class="nav-item"><button class="nav-link ${activeTab === "chat" ? "active" : ""}" data-tab="chat"><i class="bi bi-chat-left-text me-1"></i>Laporan chat (${chatReports.length})</button></li>
         <li class="nav-item"><button class="nav-link ${activeTab === "feedback" ? "active" : ""}" data-tab="feedback"><i class="bi bi-chat-square-heart me-1"></i>Masukan aplikasi (${feedback.length})</button></li>
+        <li class="nav-item"><button class="nav-link ${activeTab === "integrations" ? "active" : ""}" data-tab="integrations"><i class="bi bi-plug me-1"></i>Kesiapan integrasi</button></li>
         <li class="nav-item">
           <button class="nav-link ${activeTab === "categories" ? "active" : ""}" data-tab="categories">
             <i class="bi bi-folder me-1"></i>Kategori &amp; Keahlian (${categories.length})
@@ -92,7 +94,7 @@ export default async function page(view) {
 
       <!-- Konten Tab -->
       <div id="tab-content">
-        ${activeTab === "reports" ? renderReportsTab() : activeTab === "disputes" ? renderDisputesTab() : activeTab === "verification" ? renderVerificationTab() : activeTab === "chat" ? renderChatReports() : activeTab === "feedback" ? renderFeedback() : activeTab === "users" ? renderUsersTab() : renderCategoriesTab()}
+        ${activeTab === "reports" ? renderReportsTab() : activeTab === "disputes" ? renderDisputesTab() : activeTab === "verification" ? renderVerificationTab() : activeTab === "chat" ? renderChatReports() : activeTab === "feedback" ? renderFeedback() : activeTab === "integrations" ? renderIntegrationTab() : activeTab === "users" ? renderUsersTab() : renderCategoriesTab()}
       </div><dialog id="dlg-resolve-dispute" class="gk-dialog"></dialog><dialog id="dlg-adjust-strike" class="gk-dialog"></dialog>`;
 
     attachEvents();
@@ -192,6 +194,33 @@ export default async function page(view) {
   function renderFeedback() {
     if (!feedback.length) return '<div class="gk-card p-4 text-center text-muted">Belum ada masukan aplikasi.</div>';
     return `<div class="row g-3">${feedback.map(f=>`<article class="col-md-6"><div class="gk-card p-3"><div class="d-flex justify-content-between"><b>${esc(f.fullName)}</b><span class="small text-muted">${fmtDate(f.createdAt)}</span></div><p class="mb-0 mt-2">${esc(f.message)}</p></div></article>`).join("")}</div>`;
+  }
+
+  function renderIntegrationTab() {
+    if (!integrations) return '<div class="gk-card p-4 text-center text-warning">Status integrasi belum dapat dimuat.</div>';
+    const emailReady = Boolean(integrations.campusEmail?.configured);
+    const upload = integrations.multipartUpload || {};
+    const services = [
+      ["Supabase Storage", integrations.supabaseStorage?.configured, "Penyimpanan portofolio dan lampiran"],
+      ["Email verifikasi kampus", emailReady, emailReady ? "Pengiriman kode dapat digunakan" : "Pengiriman kode belum aktif"],
+      ["Jitsi JaaS", integrations.jaas?.configured, integrations.jaas?.configured ? "Meeting tertanam tersedia" : "Meeting memakai Jitsi publik"],
+      ["CORS", integrations.cors?.configured, integrations.cors?.configured ? "Origin aplikasi terdaftar" : "Belum ada origin yang terdaftar"],
+      ["Multipart upload", upload.configured, upload.configured ? `Batas file ${Math.round(Number(upload.maxFileSizeBytes || 0) / 1048576)} MB dan tipe berkas sesuai` : "Periksa batas ukuran dan tipe berkas"],
+    ];
+    return `
+      <section class="gk-card p-3">
+        <h2 class="h6 fw-bold mb-1">Kesiapan integrasi layanan</h2>
+        <p class="small text-muted mb-3">Ringkasan konfigurasi server. Status ini tidak menguji koneksi provider dan tidak menampilkan nilai rahasia.</p>
+        <div class="row g-2">${services.map(([name, ready, detail]) => {
+          const fallback = name === "Jitsi JaaS" && !ready;
+          const badgeClass = ready ? "bg-success" : fallback ? "bg-info text-dark" : "bg-secondary";
+          const badgeLabel = ready ? "Siap" : fallback ? "Fallback" : "Belum";
+          return `<div class="col-sm-6 col-xl"><div class="border rounded-3 p-3 h-100">
+            <div class="d-flex justify-content-between align-items-center gap-2"><strong class="small">${esc(name)}</strong><span class="badge ${badgeClass}">${badgeLabel}</span></div>
+            <div class="small text-muted mt-2">${esc(detail)}</div>
+          </div></div>`;
+        }).join("")}</div>
+      </section>`;
   }
 
   function renderUsersTab() {

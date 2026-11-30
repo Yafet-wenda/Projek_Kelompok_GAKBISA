@@ -6,6 +6,7 @@ import com.gakbisa.backend.service.JitsiMeetingService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.util.unit.DataSize;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -16,7 +17,8 @@ import java.util.Set;
 
 /** Mengirim ringkasan kesiapan layanan tanpa pernah mengembalikan kredensial atau path private key. */
 @RestController
-@RequestMapping("/api/me/integrations")
+@RequestMapping("/api/admin/integrations")
+@PreAuthorize("hasRole('ADMIN')")
 public class IntegrationStatusController {
     private static final long MAX_PORTFOLIO_BYTES = 10L * 1024 * 1024;
     private static final long GCM_TAG_BYTES = 16L;

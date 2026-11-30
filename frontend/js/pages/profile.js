@@ -11,39 +11,20 @@ const fmtSize = (b) => (b >= 1048576 ? (b / 1048576).toFixed(1) + " MB" : Math.m
 
 export default async function page(view) {
   const uid = currentUser().id;
-  const [me, rep, works, mySkills, catalogData, verification, sessions, integrations] = await Promise.all([
+  const [me, rep, works, mySkills, catalogData, verification, sessions] = await Promise.all([
     api("/api/me"),
     api(`/api/users/${uid}`).catch(() => null),
     api(`/api/portfolios/user/${uid}`).catch(() => []),
     api("/api/me/skills").catch(() => []),
     api("/api/skills", { query: { size: 100 } }).catch(() => ({ content: [] })),
-    api("/api/me/campus-verification").catch(() => ({ status: "NONE", verified: false })),
+    api("/api/me/campus-verification").catch(() => ({ status: "NONE", verified: false, emailServiceReady: false })),
     api("/api/sessions").catch(() => []),
-    api("/api/me/integrations/status", { cache: false }).catch(() => null),
   ]);
 
   let items = works;
   let skills = mySkills;
   const catalog = catalogData.content || [];
-  const emailReady = Boolean(integrations?.campusEmail?.configured);
-  const readinessCards = [
-    ["Supabase Storage", integrations?.supabaseStorage?.configured, "Lampiran dan portofolio"],
-    ["Email verifikasi", emailReady, emailReady ? "Konfigurasi tersedia" : "Pengiriman kode dinonaktifkan"],
-    ["Jitsi JaaS", integrations?.jaas?.configured, integrations?.jaas?.configured ? "Meeting tertanam tersedia" : "Menggunakan Jitsi publik"],
-    ["CORS", integrations?.cors?.configured, integrations?.cors?.configured ? "Origin terdaftar" : "Origin belum diatur"],
-    ["Multipart upload", integrations?.multipartUpload?.configured, integrations?.multipartUpload?.configured ? "Batas 10 MB dan MIME sesuai" : "Periksa batas file dan tipe berkas"],
-  ];
-  const readinessMarkup = readinessCards.map(([name, ready, detail]) => {
-    const fallback = name === "Jitsi JaaS" && !ready;
-    const badgeClass = ready ? "bg-success" : fallback ? "bg-info text-dark" : "bg-secondary";
-    const badgeLabel = ready ? "Siap" : fallback ? "Fallback" : "Belum";
-    return `
-      <div class="col-sm-6 col-xl"><div class="border rounded-3 p-3 h-100">
-        <div class="d-flex justify-content-between align-items-center gap-2"><strong class="small">${esc(name)}</strong>
-          <span class="badge ${badgeClass}">${badgeLabel}</span></div>
-        <div class="small text-muted mt-2">${esc(detail)}</div>
-      </div></div>`;
-  }).join("");
+  const emailReady = Boolean(verification.emailServiceReady);
 
   const urls = new Set();
   const track = (blob) => { const u = URL.createObjectURL(blob); urls.add(u); return u; };
@@ -67,11 +48,6 @@ export default async function page(view) {
     </section>
 
     <section class="gk-card p-3 mb-3"><div class="d-flex justify-content-between align-items-center flex-wrap gap-2"><div><h2 class="h6 fw-bold mb-1">Verifikasi email kampus</h2><p class="small text-muted mb-0">Status: ${me.verified ? "Terverifikasi" : esc(verification.status || "Belum diajukan")}${verification.campusEmail ? ` · ${esc(verification.campusEmail)}` : ""}. Kode berlaku 15 menit.</p></div>${!me.verified ? `<form id="campus-verification-form" class="d-flex gap-2"><input class="form-control" type="email" name="campusEmail" placeholder="nama@kampus.ac.id" required><button class="gk-btn gk-btn--secondary" ${emailReady ? "" : "disabled"}>${emailReady ? "Kirim kode" : "Layanan email belum siap"}</button></form>` : ""}</div>${!me.verified && !emailReady ? `<p class="small text-warning-emphasis mt-2 mb-0">Pengiriman kode belum tersedia. Admin perlu mengatur layanan email di server.</p>` : ""}${!me.verified && verification.status === "PENDING" ? `<form id="campus-code-form" class="d-flex gap-2 mt-3"><input class="form-control" name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="Kode 6 digit" required><button class="gk-btn text-white" style="background:var(--gk-primary)">Verifikasi</button></form>` : ""}<div id="campus-msg"></div></section>
-
-    <section class="gk-card p-3 mb-4"><h2 class="h6 fw-bold mb-1">Kesiapan integrasi layanan</h2>
-      <p class="small text-muted mb-3">Ringkasan konfigurasi server. Status ini tidak menguji koneksi provider dan tidak menampilkan nilai rahasia.</p>
-      <div class="row g-2">${readinessMarkup}</div>
-    </section>
 
     <!-- Bagian Manajemen Keahlian (OFFER & WANT) -->
     <section class="gp-glass gp-card mb-4" id="gp-skills-card">

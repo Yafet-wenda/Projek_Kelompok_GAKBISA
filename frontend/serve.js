@@ -2,7 +2,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 
-const PORT = 5500;
+const PORT = Number(process.env.GAKBISA_FRONTEND_PORT || 5500);
 const DIR = __dirname;
 
 const MIME = {
