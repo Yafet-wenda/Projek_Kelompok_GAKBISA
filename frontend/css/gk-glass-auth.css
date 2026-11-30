@@ -1,7 +1,7 @@
 /* GAKBISA — halaman Masuk & Daftar (gk-glass-auth.css). Kelas .ga-* ; muat setelah design-system.css */
-/* Login & Daftar selalu putih: token terang dipasang langsung di .ga, jadi tidak ikut tema gelap di <html> */
-.ga{--gk-page-bg:#F5F7FA;--gk-card-bg:#FFFFFF;--gk-border:#D0D5DD;--gk-border-strong:#B8BFC9;--gk-ink:#1C2127;--gk-ink-2:#344054;--gk-ink-3:#667085;--gk-primary-muted:#E8F0FE;color-scheme:light;
-  min-height:100vh;min-height:100dvh;display:grid;grid-template-columns:1.05fr 1fr;background:#FFFFFF;color:var(--gk-ink)}
+/* Login & Daftar memakai palet navy yang menyambung dengan panel hero. */
+.ga{--gk-page-bg:#172747;--gk-card-bg:#142341;--gk-border:#35496b;--gk-border-strong:#52678b;--gk-ink:#F4F7FF;--gk-ink-2:#D5DFF2;--gk-ink-3:#A7B5D0;--gk-primary-muted:rgba(55,115,231,.18);color-scheme:dark;
+  min-height:100vh;min-height:100dvh;display:grid;grid-template-columns:1.05fr 1fr;background:#101D3A;color:var(--gk-ink)}
 
 /* Panel kiri */
 .ga-hero{position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;gap:clamp(18px,3vh,32px);padding:clamp(32px,4.5vh,56px) clamp(36px,4vw,56px);background:#0e1a38;color:#fff}
@@ -12,7 +12,7 @@
 .ga-brand b{display:block;font-size:30px;font-weight:800;letter-spacing:-.02em}
 .ga-brand small{opacity:.7;font-size:13px}
 .ga-eyebrow{margin:0 0 14px;font-size:11px;font-weight:700;letter-spacing:.16em;color:#6ee7b7}
-.ga-eyebrow--blue{color:var(--gk-primary);letter-spacing:.08em;margin-bottom:10px}
+.ga-eyebrow--blue{color:#8FB6FF;letter-spacing:.08em;margin-bottom:10px}
 .ga-headline{margin:0 0 18px;font-size:clamp(34px,4.2vw,54px);line-height:1.1;font-weight:800;letter-spacing:-.03em}
 .ga-lead{margin:0 0 28px;opacity:.78;line-height:1.6;max-width:460px}
 .ga-swap{display:flex;align-items:center;justify-content:space-between;gap:16px;max-width:520px;padding:22px 24px;border-radius:22px;
@@ -26,8 +26,8 @@
 .ga-steps span{display:block;font-size:11px;opacity:.6;margin-bottom:2px}
 .ga-foot{margin:0;font-size:12px;opacity:.6}
 
-/* Panel kanan */
-.ga-side{display:grid;place-items:center;padding:40px 24px}
+/* Panel kanan melanjutkan navy hero dengan cahaya biru yang lembut. */
+.ga-side{display:grid;place-items:center;padding:40px 24px;background:radial-gradient(ellipse at 100% 8%,rgba(29,95,232,.25),transparent 54%),linear-gradient(135deg,#0e1a38 0%,#122345 100%)}
 .ga-form{width:100%;max-width:440px;animation:ga-in .5s ease both}
 .ga-form h1{margin:0 0 8px;font-size:32px;font-weight:800;letter-spacing:-.02em}
 .ga-sub{margin:0 0 28px;color:var(--gk-ink-3);font-size:14px}
@@ -37,6 +37,7 @@
 .ga-input{display:flex;align-items:center;height:52px;padding:0 16px;border:1px solid var(--gk-border);border-radius:14px;background:var(--gk-page-bg);transition:border-color .2s,box-shadow .2s}
 .ga-input:focus-within{border-color:var(--gk-primary);box-shadow:0 0 0 4px rgba(26,107,255,.16)}
 .ga-input input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:var(--gk-ink);font:inherit;font-size:14px}
+.ga-input input::placeholder{color:#91A1BE;opacity:1}
 /* Cegah ring ganda: outline global (design-system.css, !important) dimatikan di dalam .ga-input; ring cukup dari .ga-input:focus-within */
 .ga-input input,.ga-input input:focus,.ga-input input:focus-visible{outline:none !important;outline-offset:0 !important;box-shadow:none !important;border:0 !important;border-radius:0;background:transparent !important}
 .ga-input input:-webkit-autofill{-webkit-text-fill-color:var(--gk-ink);box-shadow:0 0 0 100px var(--gk-page-bg) inset !important}
@@ -47,7 +48,7 @@
 .ga-submit:disabled{opacity:.65;cursor:progress}
 .ga-submit:focus-visible,.ga-eye:focus-visible{outline:2px solid var(--gk-primary);outline-offset:2px}
 .ga-alt{margin:2px 0 0;text-align:center;font-size:13px;color:var(--gk-ink-3)}
-.ga-alt a{font-weight:700;color:var(--gk-primary);text-decoration:none}.ga-alt a:hover{text-decoration:underline}
+.ga-alt a{font-weight:700;color:#8FB6FF;text-decoration:none}.ga-alt a:hover{text-decoration:underline}
 .ga-note{margin:6px 0 0;padding:14px 16px;border-radius:14px;background:var(--gk-page-bg);color:var(--gk-ink-3);font-size:12px;text-align:center;line-height:1.5}
 @keyframes ga-in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
 
