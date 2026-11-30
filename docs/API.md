@@ -83,7 +83,7 @@ Tampilkan `detail` (atau `message`) ke pengguna.
 | POST | `/api/sessions/{id}/schedule/reject` | — | Tolak usulan jadwal awal |
 | POST | `/api/sessions/{id}/reschedule/confirm` | — | Terima usulan jadwal ulang |
 | POST | `/api/sessions/{id}/reschedule/reject` | — | Tolak usulan jadwal ulang atau menarik usulan sendiri |
-| POST | `/api/sessions/{id}/follow-up` | `{scheduledAt, durationMinutes}` | Usulkan sesi lanjutan dari sesi barter yang selesai dan masih memiliki target terbuka atau permintaan tindak lanjut |
+| POST | `/api/sessions/{id}/follow-up` | `{scheduledAt, durationMinutes}` | Usulkan sesi lanjutan dari sesi barter yang selesai dan masih memiliki target terbuka atau permintaan tindak lanjut; tidak mengurangi kuota sesi awal di kesepakatan |
 | POST | `/api/sessions/{id}/status` | `{"status":"ONGOING\|COMPLETED\|CANCELLED"}` | Ubah status / batalkan |
 | GET | `/api/sessions/{id}/meeting` | | Data meeting (Jitsi/JaaS) |
 | GET/POST | `/api/sessions/{sessionId}/chat` | POST: `{"message":"..."}` | Baca / kirim pesan sesi barter |
