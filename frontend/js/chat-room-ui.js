@@ -299,8 +299,14 @@ export function mountChatRoom(container, initialRoom, { compact = false, title =
     const text = textInput.value.trim();
     const file = fileInput.files?.[0] || null;
     if (!text && !file) return;
+    if (file && file.size > 10 * 1024 * 1024) {
+      showBanner("Ukuran lampiran maksimal 10 MB.", "warning");
+      return;
+    }
     const button = form.querySelector("button[type=submit]");
+    const originalButton = button.innerHTML;
     button.disabled = true;
+    button.innerHTML = '<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Mengirim…';
     try {
       if (!roomKey) {
         members = await api(`/api/chat/rooms/${room.id}/members`, { cache: false });
@@ -326,9 +332,12 @@ export function mountChatRoom(container, initialRoom, { compact = false, title =
       textInput.value = "";
       fileInput.value = "";
       setReply(null);
-      await loadLatest(false);
+      search.value = "";
+      banner.innerHTML = "";
+      await loadLatest(true);
+      toast(file ? "Lampiran berhasil dikirim." : "Pesan berhasil dikirim.");
     } catch (error) { showBanner(error.message || "Pesan belum dapat dikirim.", "warning"); }
-    finally { button.disabled = false; textInput.focus(); }
+    finally { button.disabled = false; button.innerHTML = originalButton; textInput.focus(); }
   }
 
   function setReply(message) {
@@ -484,7 +493,13 @@ export function mountChatRoom(container, initialRoom, { compact = false, title =
   });
   $("#cr-file").addEventListener("change", () => {
     const file = $("#cr-file").files?.[0];
-    if (file) showBanner(`Lampiran siap dienkripsi: ${file.name} (${Math.ceil(file.size / 1024)} KB). Maksimal 10 MB.`, "info");
+    if (!file) return;
+    if (file.size > 10 * 1024 * 1024) {
+      $("#cr-file").value = "";
+      showBanner("Ukuran lampiran maksimal 10 MB. Pilih file yang lebih kecil.", "warning");
+      return;
+    }
+    showBanner(`Lampiran siap dienkripsi: ${file.name} (${Math.ceil(file.size / 1024)} KB). Tekan Kirim untuk mengirim. Maksimal 10 MB.`, "info");
   });
   $("#cr-older").addEventListener("click", loadOlder);
   search.addEventListener("input", () => renderMessages(false));

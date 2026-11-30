@@ -49,6 +49,10 @@ export default async function page(view, { roomId = null } = {}) {
     return room.lastMessage.encrypted ? "Pesan terenkripsi" : "Pesan lama sebelum E2EE";
   }
 
+  function roomLabel(room) {
+    return ({ DIRECT: "Pribadi", BARTER: "Barter", SESSION: "Sesi belajar", GROUP: "Grup" })[room.contextType] || "Chat";
+  }
+
   function filteredRooms() {
     const term = query.trim().toLocaleLowerCase("id-ID");
     return rooms.filter((room) => {
@@ -63,7 +67,7 @@ export default async function page(view, { roomId = null } = {}) {
     roomList.innerHTML = items.length ? items.map((room) => `
       <a class="cr-room-item ${String(room.id) === String(roomId) ? "is-active" : ""}" href="#/chat/${esc(room.id)}">
         <span class="cr-room-avatar"><i class="bi ${room.type === "GROUP" ? "bi-people" : "bi-person"}"></i></span>
-        <span class="cr-room-copy"><strong>${esc(room.name)}</strong><small>${esc(preview(room))}</small></span>
+        <span class="cr-room-copy"><strong>${esc(room.name)}</strong><small><span class="cr-room-context">${esc(roomLabel(room))}</span><span aria-hidden="true"> · </span>${esc(preview(room))}</small></span>
         <span class="cr-room-meta"><small>${esc(fmtDate(room.lastMessageAt))}</small>${room.unreadCount ? `<b class="cr-unread">${esc(room.unreadCount > 99 ? "99+" : room.unreadCount)}</b>` : ""}</span>
       </a>`).join("") : `<div class="cr-list-empty">${rooms.length ? "Tidak ada ruang yang cocok." : "Belum ada percakapan. Mulai chat baru atau buka chat dari barter, sesi, profil, dan kelompok."}</div>`;
   }

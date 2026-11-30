@@ -18,6 +18,8 @@ const adminUser = { ...user, id: "99999999-9999-4999-8999-999999999999", fullNam
 const otherUser = { ...user, id: "33333333-3333-4333-8333-333333333333", fullName: "Mahasiswa Strike", email: "strike@example.test", strikeCount: 2 };
 const sessionId = "22222222-2222-4222-8222-222222222222";
 const reportId = "44444444-4444-4444-8444-444444444444";
+const directRoomId = "55555555-5555-4555-8555-555555555555";
+const barterRoomId = "66666666-6666-4666-8666-666666666666";
 
 function exactFile(relative) {
   const parts = relative.replaceAll("\\", "/").split("/").filter(Boolean);
@@ -158,6 +160,10 @@ async function main() {
         multipartUpload: { configured: true, maxFileSizeBytes: 10485760, status: "ALIGNED" },
       };
       else if (pathname === "/api/notifications/unread-count" || pathname === "/api/chat/rooms/unread-count") body = { count: 0 };
+      else if (pathname === "/api/chat/rooms" && request.method() === "GET") body = [
+        { id: directRoomId, name: "Partner Sama", type: "PRIVATE", contextType: "DIRECT", currentKeyVersion: 1, lastMessageAt: "2026-11-30T01:00:00Z", lastMessage: { encrypted: true }, unreadCount: 0, muted: false },
+        { id: barterRoomId, name: "Partner Sama", type: "PRIVATE", contextType: "BARTER", currentKeyVersion: 1, lastMessageAt: "2026-11-30T00:00:00Z", lastMessage: { encrypted: true }, unreadCount: 0, muted: false },
+      ];
       else if (pathname === "/api/admin/summary") body = { users: 2, students: 1, portfolios: 0, barterRequests: 0, sessionsCompleted: 0, openReports: 1 };
       else if (pathname === "/api/admin/reports" && request.method() === "GET") {
         const status = url.searchParams.get("status");
@@ -283,6 +289,11 @@ async function main() {
     await page.locator('input[name="password"]').fill("dummy-password");
     await page.getByRole("button", { name: /Masuk ke GAKBISA/ }).click();
     await page.getByRole("heading", { name: `Halo, ${user.fullName}` }).waitFor();
+    await page.locator('.gs-side a[data-href="/chat"]').click();
+    await page.getByRole("heading", { name: "Inbox Chat" }).waitFor();
+    assert.equal(await page.locator(".cr-room-item").count(), 2);
+    assert.equal(await page.locator(".cr-room-item").filter({ hasText: "Pribadi" }).count(), 1);
+    assert.equal(await page.locator(".cr-room-item").filter({ hasText: "Barter" }).count(), 1);
     await page.locator('.gs-side a[data-href="/catalog"]').click();
     await page.getByRole("heading", { name: "Katalog Keahlian" }).waitFor();
     await page.locator('.gs-side a[data-href="/matching"]').click();
