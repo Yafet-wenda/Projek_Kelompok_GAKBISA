@@ -19,6 +19,7 @@ import groups from "./pages/groups.js";
 import learningNeeds from "./pages/learning-needs.js";
 import chat from "./pages/chat.js";
 import { connectRealtime, disconnectRealtime, isConnected, on } from "./realtime.js";
+import { ensureUserIdentity, KeyBackupRequired } from "./chat-crypto.js";
 import { skeletonFor } from "./skeleton.js";
 import { initGlassSidebar, setActive, sidebarCollapsed } from "./glass-sidebar.js";
 
@@ -142,6 +143,19 @@ function guestShellHtml() {
     </div>`;
 }
 
+// Kunci E2EE dibuat & didaftarkan sejak login (di latar belakang), bukan saat ruang chat pertama dibuka.
+// Dengan begitu lawan bicara bisa langsung membuat kunci ruang dan mengirim pesan tanpa menunggu kita.
+let chatKeyUserId = null;
+function activateChatKey() {
+  const user = currentUser();
+  if (!user || chatKeyUserId === user.id) return;
+  chatKeyUserId = user.id;
+  ensureUserIdentity(user.id).catch((error) => {
+    // Perlu pulihkan kunci: ditangani saat ruang chat dibuka. Galat lain (mis. jaringan): coba lagi nanti.
+    if (!(error instanceof KeyBackupRequired)) chatKeyUserId = null;
+  });
+}
+
 function mountShell(path) {
   if (!currentUser()) {
     stopBadgeFallback();
@@ -168,6 +182,7 @@ function mountShell(path) {
     window.addEventListener("gk:chat-unread", refreshBadge);
   }
   connectRealtime();
+  activateChatKey();
   if (!isConnected()) startBadgeFallback();
   setActive(shell, path);
   const cur = allNavItems().find(([h]) => path === h || path.startsWith(h + "/"));

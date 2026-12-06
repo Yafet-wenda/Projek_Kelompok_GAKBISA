@@ -61,7 +61,8 @@ export function connectRealtime() {
       authenticated = true;
       reconnectDelay = 1000;
       reconnectAttempt = 0;
-      clearAllFallbacks();
+      // Polling pengaman TIDAK dimatikan saat WebSocket terhubung (hanya diperlambat), karena
+      // server bisa membuang sesi tanpa memberi tahu browser.
       for (const roomId of roomSubscriptions.keys()) send({ type: "SUBSCRIBE_ROOM", roomId });
       clearInterval(heartbeatTimer);
       heartbeatTimer = setInterval(() => send({ type: "PING" }), 25_000);
@@ -97,14 +98,15 @@ export function connectRealtime() {
 
 export function subscribeRoom(roomId, onEvent, onFallback) {
   const id = Symbol(roomId);
-  const subscription = { onEvent, onFallback, fallbackTimer: null };
+  const subscription = { onEvent, onFallback, fallbackTimer: null, active: true };
   if (!roomSubscriptions.has(roomId)) roomSubscriptions.set(roomId, new Map());
   roomSubscriptions.get(roomId).set(id, subscription);
   connectRealtime();
   if (authenticated) send({ type: "SUBSCRIBE_ROOM", roomId });
-  else startFallback(subscription);
+  startFallback(subscription);
   return () => {
-    clearInterval(subscription.fallbackTimer);
+    subscription.active = false;
+    clearTimeout(subscription.fallbackTimer);
     const set = roomSubscriptions.get(roomId);
     set?.delete(id);
     if (!set?.size) {
@@ -138,22 +140,30 @@ function send(payload) {
   try { socket.send(JSON.stringify(payload)); } catch { startAllFallbacks(); }
 }
 
+// Polling pengaman: 5 dtk saat WebSocket putus, 15 dtk saat terhubung. Ditunda bila tab disembunyikan.
 function startFallback(subscription) {
-  if (!subscription.onFallback || subscription.fallbackTimer || authenticated) return;
-  subscription.fallbackTimer = setInterval(() => {
-    if (!authenticated) Promise.resolve(subscription.onFallback?.()).catch(() => {});
-  }, 6000);
+  if (!subscription.onFallback || subscription.fallbackTimer) return;
+  const tick = () => {
+    subscription.fallbackTimer = setTimeout(async () => {
+      if (!subscription.active) return;
+      if (!document.hidden) {
+        try { await subscription.onFallback?.(); } catch { /* percobaan berikutnya menyusul */ }
+      }
+      if (subscription.active) tick();
+    }, authenticated ? 15_000 : 5_000);
+  };
+  tick();
 }
 
 function startAllFallbacks() {
-  if (authenticated) return;
   for (const set of roomSubscriptions.values()) for (const subscription of set.values()) startFallback(subscription);
 }
 
 function clearAllFallbacks() {
   for (const set of roomSubscriptions.values()) {
     for (const subscription of set.values()) {
-      clearInterval(subscription.fallbackTimer);
+      subscription.active = false;
+      clearTimeout(subscription.fallbackTimer);
       subscription.fallbackTimer = null;
     }
   }

@@ -188,13 +188,25 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
         if (sessions == null) return;
         for (String sessionId : sessions) {
             Client client = clients.get(sessionId);
-            if (client == null || !isAuthenticated(client)) {
-                closeClient(sessionId);
+            if (client == null) continue;
+            if (!isAuthenticated(client)) {
+                // Token kedaluwarsa/akun tidak aktif: putuskan koneksi sungguhan supaya browser tahu
+                // dan beralih ke polling + sambung ulang, bukan diam-diam berhenti menerima pesan.
+                dropSession(client, "Sesi realtime berakhir, silakan masuk ulang");
                 continue;
             }
             try { send(client.session(), event); }
-            catch (Exception e) { closeClient(sessionId); }
+            catch (Exception e) {
+                log.warn("Gagal mengirim event {} ke sesi {}: {}", event.get("type"), sessionId, e.toString());
+                if (!client.session().isOpen()) closeClient(sessionId);
+            }
         }
+    }
+
+    private void dropSession(Client client, String reason) {
+        sendError(client.session(), reason);
+        closeClient(client.session().getId());
+        try { client.session().close(CloseStatus.NOT_ACCEPTABLE); } catch (Exception ignored) { }
     }
 
     private boolean isActiveMember(UUID roomId, UUID userId) {

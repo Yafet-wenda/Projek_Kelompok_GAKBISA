@@ -46,9 +46,12 @@ export function mountChatRoom(container, initialRoom, { compact = false, title =
   let replyToId = null;
   let allMessages = [];
   let rendered = new Map();
+  let lastSignature = "";
+  const signatureOf = (list) => list.map((m) => `${m.id}:${m.editedAt || ""}:${m.deleted ? 1 : 0}`).join("|");
   let unsubscribe = null;
   let typingTimer = null;
   let typingStopTimer = null;
+  let keyRetryTimer = null;
   let offSync = null;
   let offConnection = null;
   const objectUrls = new Set();
@@ -58,6 +61,7 @@ export function mountChatRoom(container, initialRoom, { compact = false, title =
     unsubscribe = null;
     clearTimeout(typingTimer);
     clearTimeout(typingStopTimer);
+    clearTimeout(keyRetryTimer);
     offSync?.(); offSync = null;
     offConnection?.(); offConnection = null;
     sendTyping(room.id, false);
@@ -117,6 +121,7 @@ export function mountChatRoom(container, initialRoom, { compact = false, title =
   }
 
   async function setupKeys() {
+    clearTimeout(keyRetryTimer);
     try {
       members = await api(`/api/chat/rooms/${room.id}/members`, { cache: false });
       roomKey = await ensureRoomKey(room, members, me.id);
@@ -129,7 +134,8 @@ export function mountChatRoom(container, initialRoom, { compact = false, title =
         showBanner(error.message, "warning", '<button type="button" class="btn btn-sm btn-outline-dark ms-2" data-restore-key>Pulihkan kunci</button>');
         $("[data-restore-key]").onclick = () => showKeyDialog(error.key);
       } else if (error instanceof PartnerKeyMissing) {
-        showBanner(error.message);
+        showBanner(`${error.message} Chat akan aktif otomatis begitu mereka membuka GAKBISA.`, "info");
+        keyRetryTimer = setTimeout(setupKeys, 8000); // cek lagi sampai kunci lawan bicara terdaftar
       } else {
         showBanner(error.message || "Kunci E2EE tidak dapat dibuka.", "warning");
       }
@@ -151,12 +157,20 @@ export function mountChatRoom(container, initialRoom, { compact = false, title =
     loading = true;
     try {
       const result = await api(`/api/chat/rooms/${room.id}/messages`, { query: { limit: 50 }, cache: false });
+      const knownBefore = new Set(allMessages.map((message) => message.id));
       mergeMessages(result.messages || []);
+      const fromOthers = allMessages.some((message) => !knownBefore.has(message.id) && !message.isMe);
+      // Polling berkala: lewati render ulang bila tidak ada pesan baru/berubah (tidak berkedip, scroll aman).
+      if (!initial && signatureOf(allMessages) === lastSignature) { errorBox.innerHTML = ""; return; }
       pageCursor = result.nextBeforeAt && result.nextBeforeId ? { beforeAt: result.nextBeforeAt, beforeId: result.nextBeforeId } : null;
       hasMore = Boolean(result.hasMore);
       $("#cr-older").hidden = !hasMore;
       await renderMessages(initial);
       errorBox.innerHTML = "";
+      if (!initial && fromOthers && !document.hidden) {
+        api(`/api/chat/rooms/${room.id}/read`, { method: "POST" }).catch(() => {});
+        window.dispatchEvent(new Event("gk:chat-unread"));
+      }
     } catch (error) { showError(error.message || "Pesan tidak dapat dimuat."); }
     finally { loading = false; }
   }
@@ -197,12 +211,15 @@ export function mountChatRoom(container, initialRoom, { compact = false, title =
   }
 
   async function renderMessages(scrollBottom = false) {
+    // Jika pembaca sedang di dasar percakapan, tetap ikuti pesan terbaru seperti WhatsApp.
+    const nearBottom = messagesBox.scrollHeight - messagesBox.scrollTop - messagesBox.clientHeight < 160;
     const prepared = await Promise.all(allMessages.map(present));
+    lastSignature = signatureOf(allMessages);
     rendered = new Map(prepared.map((message) => [message.id, message]));
     const query = search.value.trim().toLocaleLowerCase("id-ID");
     const visible = query ? prepared.filter((message) => (message.displayText || "").toLocaleLowerCase("id-ID").includes(query)) : prepared;
     messagesBox.innerHTML = visible.length ? visible.map(renderMessage).join("") : `<div class="gk-chat-empty">${query ? "Tidak ada pesan yang cocok pada pesan yang sudah dimuat." : "Belum ada pesan. Mulai percakapan ini."}</div>`;
-    if (scrollBottom) messagesBox.scrollTop = messagesBox.scrollHeight;
+    if (scrollBottom || nearBottom) messagesBox.scrollTop = messagesBox.scrollHeight;
   }
 
   function renderMessage(message) {
