@@ -72,7 +72,7 @@ export default async function page(view) {
       </div>
       <div class="col-md-6 col-lg-2"><input class="form-control" name="campus" placeholder="Kampus" value="${esc(campus)}"></div>
       <div class="col-md-6 col-lg-2"><input class="form-control" name="studyProgram" placeholder="Program studi" value="${esc(studyProgram)}"></div>
-      <div class="col-md-6 col-lg-2"><select class="form-select" name="categoryId"><option value="">Semua kategori</option>${categories.map((c) => `<option value="${esc(c.id)}" ${categoryId === c.id ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select></div>
+      <div class="col-md-6 col-lg-2"><select class="form-select" name="categoryId"><option value="">Semua kategori</option>${[...new Set(categories.map((c) => c.group || "Lainnya"))].map((g) => `<optgroup label="${esc(g)}">${categories.filter((c) => (c.group || "Lainnya") === g).map((c) => `<option value="${esc(c.id)}" ${categoryId === c.id ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</optgroup>`).join("")}</select></div>
       <div class="col-md-6 col-lg-1"><select class="form-select" name="level"><option value="">Semua level</option>${[["BEGINNER","Pemula"],["INTERMEDIATE","Menengah"],["ADVANCED","Mahir"]].map(([v,l]) => `<option value="${v}" ${level === v ? "selected" : ""}>${l}</option>`).join("")}</select></div>
       <div class="col-md-6 col-lg-1"><button class="gk-btn text-white w-100" style="background:var(--gk-primary)">Cari</button></div>
     </form>

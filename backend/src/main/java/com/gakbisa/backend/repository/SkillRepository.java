@@ -57,4 +57,18 @@ public interface SkillRepository extends JpaRepository<Skill, UUID> {
                                  Pageable pageable);
 
     List<Skill> findByCategory_Id(UUID categoryId);
+
+    @EntityGraph(attributePaths = "category")
+    Page<Skill> findByCategory_GroupName(String groupName, Pageable pageable);
+
+    @EntityGraph(attributePaths = "category")
+    @Query("""
+        select s from Skill s
+        where s.category.groupName = :groupName
+          and (lower(s.name) like lower(concat('%', :keyword, '%'))
+            or lower(s.category.name) like lower(concat('%', :keyword, '%')))
+        """)
+    Page<Skill> searchByGroup(@Param("groupName") String groupName,
+                              @Param("keyword") String keyword,
+                              Pageable pageable);
 }

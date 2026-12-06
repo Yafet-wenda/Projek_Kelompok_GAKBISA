@@ -40,20 +40,30 @@ public class SkillsController {
     }
 
     /** Katalog publik dengan pagination (kebutuhan nonfungsional: batas hasil). */
+    public Page<Map<String, Object>> catalog(String q, UUID categoryId, int page, int size) {
+        return catalog(q, categoryId, null, page, size);
+    }
+
     @GetMapping("/skills")
     public Page<Map<String, Object>> catalog(@RequestParam(required = false) String q,
                                              @RequestParam(required = false) UUID categoryId,
+                                             @RequestParam(required = false) String group,
                                              @RequestParam(defaultValue = "0") int page,
                                              @RequestParam(defaultValue = "20") int size) {
         PageRequest pr = PageRequest.of(page, Math.min(size, 50));
         String keyword = q == null ? "" : q.trim();
+        String groupName = group == null ? "" : group.trim();
         Page<com.gakbisa.backend.domain.Skill> result;
-        if (categoryId == null) {
-            result = keyword.isEmpty() ? skills.findAllBy(pr) : skills.search(keyword, pr);
-        } else {
+        if (categoryId != null) {
             result = keyword.isEmpty()
                 ? skills.findByCategory_Id(categoryId, pr)
                 : skills.searchByCategory(categoryId, keyword, pr);
+        } else if (!groupName.isEmpty()) {
+            result = keyword.isEmpty()
+                ? skills.findByCategory_GroupName(groupName, pr)
+                : skills.searchByGroup(groupName, keyword, pr);
+        } else {
+            result = keyword.isEmpty() ? skills.findAllBy(pr) : skills.search(keyword, pr);
         }
         return result.map(s -> Map.of(
             "id", s.getId(),
@@ -65,8 +75,12 @@ public class SkillsController {
     @GetMapping("/categories")
     public List<Map<String, Object>> categories() {
         return categories.findAll().stream()
+            .sorted(java.util.Comparator
+                .comparingInt(com.gakbisa.backend.domain.SkillCategory::getGroupOrder)
+                .thenComparing(com.gakbisa.backend.domain.SkillCategory::getName))
             .map(c -> Map.<String, Object>of("id", c.getId(), "name", c.getName(),
-                "description", c.getDescription() == null ? "" : c.getDescription()))
+                "description", c.getDescription() == null ? "" : c.getDescription(),
+                "group", c.getGroupName(), "groupOrder", c.getGroupOrder()))
             .toList();
     }
 
