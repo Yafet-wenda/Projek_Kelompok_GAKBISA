@@ -4,6 +4,7 @@ import com.gakbisa.backend.config.AppExceptions.ValidationException;
 import com.gakbisa.backend.config.StorageProperties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
@@ -34,8 +35,18 @@ public class SupabaseStorageService {
         .followRedirects(HttpClient.Redirect.NORMAL)
         .build();
 
-    public SupabaseStorageService(StorageProperties props) {
+    /** Bucket terpisah untuk lampiran chat (isinya blob terenkripsi, tipe application/octet-stream). */
+    private final String chatBucket;
+
+    public SupabaseStorageService(StorageProperties props,
+                                  @Value("${STORAGE_CHAT_BUCKET:chat-files}") String chatBucket) {
         this.props = props;
+        this.chatBucket = chatBucket;
+    }
+
+    /** Path "chat/..." disimpan di bucket chat; portofolio tetap di bucket portofolio. */
+    private String bucketFor(String path) {
+        return path.startsWith("chat/") ? chatBucket : props.bucket();
     }
 
     private void requireConfig() {
@@ -86,7 +97,7 @@ public class SupabaseStorageService {
         String boundary = "----gakbisa" + UUID.randomUUID();
         byte[] body = multipartBody(boundary, fileName, contentType, content);
 
-        HttpRequest req = withStorageKey(URI.create(apiUrl("/object/" + props.bucket() + "/" + path)))
+        HttpRequest req = withStorageKey(URI.create(apiUrl("/object/" + bucketFor(path) + "/" + path)))
             .timeout(Duration.ofSeconds(60))
             .header("Content-Type", "multipart/form-data; boundary=" + boundary)
             .POST(HttpRequest.BodyPublishers.ofByteArray(body))
@@ -101,7 +112,7 @@ public class SupabaseStorageService {
     }
 
     private FileContent downloadPath(String path) {
-        HttpRequest req = withStorageKey(URI.create(apiUrl("/object/" + props.bucket() + "/" + path)))
+        HttpRequest req = withStorageKey(URI.create(apiUrl("/object/" + bucketFor(path) + "/" + path)))
             .timeout(Duration.ofSeconds(60))
             .GET()
             .build();
@@ -123,7 +134,7 @@ public class SupabaseStorageService {
 
     public void delete(String path) {
         requireConfig();
-        HttpRequest req = withStorageKey(URI.create(apiUrl("/object/" + props.bucket() + "/" + path)))
+        HttpRequest req = withStorageKey(URI.create(apiUrl("/object/" + bucketFor(path) + "/" + path)))
             .timeout(Duration.ofSeconds(30))
             .DELETE()
             .build();
@@ -147,7 +158,7 @@ public class SupabaseStorageService {
         requireConfig();
         String json = "{\"expiresIn\":" + expiresInSec + "}";
         HttpRequest req = withStorageKey(
-                URI.create(apiUrl("/object/sign/" + props.bucket() + "/" + URLEncoder.encode(path, StandardCharsets.UTF_8).replace("+", "%20"))))
+                URI.create(apiUrl("/object/sign/" + bucketFor(path) + "/" + URLEncoder.encode(path, StandardCharsets.UTF_8).replace("+", "%20"))))
             .timeout(Duration.ofSeconds(30))
             .header("Content-Type", "application/json")
             .POST(HttpRequest.BodyPublishers.ofString(json))
@@ -171,7 +182,11 @@ public class SupabaseStorageService {
         try {
             HttpResponse<String> res = http.send(req, HttpResponse.BodyHandlers.ofString());
             if (res.statusCode() != expected) {
-                log.warn("Supabase Storage {} {} -> {}", req.method(), req.uri(), res.statusCode());
+                // Sertakan isi respons Supabase (mis. "Bucket not found", "mime type ... not supported")
+                // supaya penyebab pastinya terlihat di log, bukan hanya kode status.
+                String detail = res.body() == null ? "" : res.body();
+                if (detail.length() > 300) detail = detail.substring(0, 300) + "...";
+                log.warn("Supabase Storage {} {} -> {} {}", req.method(), req.uri(), res.statusCode(), detail);
                 throw new ValidationException(failMessage);
             }
             return res;
