@@ -2,4 +2,4 @@
 // Nilai kosong tetap memakai backend lokal untuk pengembangan.
 const configured = window.GAKBISA_API_BASE
   || document.querySelector('meta[name="gakbisa-api-base"]')?.content;
-export const API_BASE = (configured || "http://localhost:8080").replace(/\/+$/, "");
+export const API_BASE = (configured || "https://gakbisa-backend.onrender.com").replace(/\/+$/, "");
